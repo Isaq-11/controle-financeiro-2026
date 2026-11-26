@@ -23,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.ifpr.backend.dto.LoginResponseDTO;
 import com.ifpr.backend.exception.BusinessException;
+import com.ifpr.backend.exception.NaoAutenticadoException;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.Categoria;
 import com.ifpr.backend.model.TipoTransacao;
@@ -36,6 +37,7 @@ import com.ifpr.backend.service.AuthService;
 import com.ifpr.backend.service.CarteiraService;
 import com.ifpr.backend.service.CategoriaService;
 import com.ifpr.backend.service.EmailService;
+import com.ifpr.backend.service.TokenService;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -63,6 +65,9 @@ class AuthServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private TokenService tokenService;
 
     @InjectMocks
     private AuthService authService;
@@ -132,11 +137,12 @@ class AuthServiceTest {
     void deveRealizarLoginComSucesso() {
         when(usuarioRepository.findByEmail("carlos@teste.com")).thenReturn(Optional.of(usuarioMock));
         when(passwordEncoder.matches("senha123", "hash_bcrypt_123")).thenReturn(true);
+        when(tokenService.gerarToken(1L)).thenReturn("token.jwt.assinado");
 
         LoginResponseDTO resposta = authService.login("carlos@teste.com", "senha123");
 
         assertNotNull(resposta);
-        assertNotNull(resposta.getAccessToken());
+        assertEquals("token.jwt.assinado", resposta.getAccessToken());
         assertEquals("Carlos Silva", resposta.getUsuario().getName());
         assertEquals("carlos@teste.com", resposta.getUsuario().getEmail());
     }
@@ -147,11 +153,34 @@ class AuthServiceTest {
         when(usuarioRepository.findByEmail("carlos@teste.com")).thenReturn(Optional.of(usuarioMock));
         when(passwordEncoder.matches("senha_errada", "hash_bcrypt_123")).thenReturn(false);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> {
+        NaoAutenticadoException ex = assertThrows(NaoAutenticadoException.class, () -> {
             authService.login("carlos@teste.com", "senha_errada");
         });
 
-        assertEquals("Credenciais inválidas! Senha incorreta.", ex.getMessage());
+        // Mensagem única: não revela se o e-mail existe
+        assertEquals("Credenciais inválidas.", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("Não deve aceitar o próprio hash BCrypt como senha")
+    void naoDeveAceitarHashComoSenha() {
+        usuarioMock.setPassword("$2a$10$hashquequalquerpessoapodeterlidodobanco");
+        when(usuarioRepository.findByEmail("carlos@teste.com")).thenReturn(Optional.of(usuarioMock));
+        when(passwordEncoder.matches("$2a$10$hashquequalquerpessoapodeterlidodobanco", usuarioMock.getPassword())).thenReturn(false);
+
+        assertThrows(NaoAutenticadoException.class,
+                () -> authService.login("carlos@teste.com", "$2a$10$hashquequalquerpessoapodeterlidodobanco"));
+    }
+
+    @Test
+    @DisplayName("Deve usar a mesma mensagem quando o e-mail não existe")
+    void deveUsarMensagemGenericaParaEmailInexistente() {
+        when(usuarioRepository.findByEmail("naoexiste@teste.com")).thenReturn(Optional.empty());
+
+        NaoAutenticadoException ex = assertThrows(NaoAutenticadoException.class,
+                () -> authService.login("naoexiste@teste.com", "qualquer"));
+
+        assertEquals("Credenciais inválidas.", ex.getMessage());
     }
 }
 

@@ -81,7 +81,10 @@ public class CarteiraService {
         Map<String, Object> evento = Map.of(
             "carteiraId", id,
             "acao", "CARTEIRA_ATUALIZADA",
-            "nome", salva.getNome()
+            "nome", salva.getNome(),
+            "carteiraNome", salva.getNome(),
+            "autorId", usuarioAutenticado.getId(),
+            "autorNome", SseNotificacaoService.nomeDe(usuarioAutenticado)
         );
         sseNotificacaoService.notificarMembrosCarteira(id, "carteira-alterada", evento);
 
@@ -99,6 +102,15 @@ public class CarteiraService {
         carteiraMembroRepository.deleteAll(membros);
 
         carteiraRepository.delete(dbCarteira);
+    }
+
+    // Nomes usados nas notificações em tempo real
+    private String nomeDaCarteira(Long carteiraId) {
+        return carteiraRepository.findById(carteiraId).map(Carteira::getNome).orElse("Carteira");
+    }
+
+    private String nomeDoUsuario(Long usuarioId) {
+        return usuarioRepository.findById(usuarioId).map(SseNotificacaoService::nomeDe).orElse("Membro");
     }
 
     // Gestão de Membros
@@ -133,10 +145,14 @@ public class CarteiraService {
             "acao", "MEMBRO_ADICIONADO",
             "usuarioId", usuarioAdicionar.getId(),
             "usuarioNome", usuarioAdicionar.getName() != null ? usuarioAdicionar.getName() : usuarioAdicionar.getEmail(),
-            "papel", salvo.getPapel().name()
+            "papel", salvo.getPapel().name(),
+            "carteiraNome", carteira.getNome(),
+            "autorId", usuarioAutenticado.getId(),
+            "autorNome", SseNotificacaoService.nomeDe(usuarioAutenticado)
         );
+        // O novo membro já foi salvo, então já está na lista de destinatários da carteira
+        // (notificá-lo também diretamente faria o aviso chegar duplicado).
         sseNotificacaoService.notificarMembrosCarteira(carteiraId, "carteira-alterada", evento);
-        sseNotificacaoService.notificarUsuario(usuarioAdicionar.getId(), "carteira-alterada", evento);
 
         return salvo;
     }
@@ -154,7 +170,11 @@ public class CarteiraService {
             "carteiraId", carteiraId,
             "acao", "PAPEL_ALTERADO",
             "usuarioId", targetUserId,
-            "papel", novoPapel.name()
+            "usuarioNome", nomeDoUsuario(targetUserId),
+            "papel", novoPapel.name(),
+            "carteiraNome", nomeDaCarteira(carteiraId),
+            "autorId", usuarioAutenticado.getId(),
+            "autorNome", SseNotificacaoService.nomeDe(usuarioAutenticado)
         );
         sseNotificacaoService.notificarMembrosCarteira(carteiraId, "carteira-alterada", evento);
 
@@ -172,7 +192,11 @@ public class CarteiraService {
         Map<String, Object> evento = Map.of(
             "carteiraId", carteiraId,
             "acao", "MEMBRO_REMOVIDO",
-            "usuarioId", targetUserId
+            "usuarioId", targetUserId,
+            "usuarioNome", nomeDoUsuario(targetUserId),
+            "carteiraNome", nomeDaCarteira(carteiraId),
+            "autorId", usuarioAutenticado.getId(),
+            "autorNome", SseNotificacaoService.nomeDe(usuarioAutenticado)
         );
         sseNotificacaoService.notificarMembrosCarteira(carteiraId, "carteira-alterada", evento);
         sseNotificacaoService.notificarUsuario(targetUserId, "carteira-alterada", evento);

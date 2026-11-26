@@ -1,230 +1,457 @@
 # Controle Financeiro Pessoal & Compartilhado
 
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.6-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![React](https://img.shields.io/badge/React-19.2-blue.svg)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3-38bdf8.svg)](https://tailwindcss.com/)
-[![OpenAPI](https://img.shields.io/badge/Swagger-OpenAPI%203.0-green.svg)](http://localhost:8081/swagger-ui/index.html)
-[![PWA](https://img.shields.io/badge/PWA-Installable-purple.svg)](https://web.dev/progressive-web-apps/)
-[![AI](https://img.shields.io/badge/IA-Google%20Gemini-orange.svg)](https://aistudio.google.com/)
+[![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vite.dev/)
+[![OpenAPI](https://img.shields.io/badge/Swagger-OpenAPI%203-green.svg)](#11-documentação-da-api-swagger--openapi)
+[![PWA](https://img.shields.io/badge/PWA-instalável%20e%20offline-purple.svg)](#9-pwa)
+[![IA](https://img.shields.io/badge/IA-Google%20Gemini-orange.svg)](#10-integração-com-ia-google-gemini)
 
-Aplicação full stack de alto nível para **gestão de finanças pessoais e carteiras compartilhadas em tempo real**, integrando relatórios analíticos, diagnósticos financeiros por inteligência artificial (Google Gemini), suporte offline e instalabilidade PWA, além de rigorosas práticas de segurança alinhadas ao **OWASP Top 10**.
+Aplicação web para controlar receitas e despesas pessoais e **compartilhar carteiras** com outras pessoas.
+Quando alguém lança uma transação numa carteira compartilhada, os demais membros são avisados na hora,
+em qualquer tela do sistema. O sistema também gera relatórios, exporta CSV/PDF e pede a uma IA
+um diagnóstico da saúde financeira da carteira.
+
+## Links da versão publicada
+
+| O quê | Endereço |
+| :-- | :-- |
+| **Aplicação (frontend, Vercel)** | https://controle-financeiro-2026-frontend.vercel.app |
+| **API (backend, Render)** | `https://controle-financeiro-2026-backend.onrender.com` |
+| **Swagger UI** | `https://controle-financeiro-2026-backend.onrender.com/swagger-ui/index.html` |
+| **Banco de dados** | TiDB Cloud (MySQL compatível), região `sa-east-1` |
+
+> **Atenção (plano gratuito do Render):** o serviço "dorme" depois de alguns minutos sem uso. A primeira
+> requisição depois disso pode levar cerca de um minuto para responder. Abra o link da API ou o Swagger
+> antes de apresentar o sistema.
+
+**Usuário de demonstração** (criado automaticamente pelo `DataInitializer` quando o banco está vazio):
+
+| E-mail | Senha |
+| :-- | :-- |
+| `usuario@teste.com` | `123456User!` |
 
 ---
 
-## 🏛️ 1. Arquitetura do Sistema
+## Sumário
 
-A aplicação é arquitetada no modelo desacoplado cliente-servidor (SPA + API RESTful):
+1. [Arquitetura](#1-arquitetura)
+2. [Requisitos da atividade e onde estão atendidos](#2-requisitos-da-atividade-e-onde-estão-atendidos)
+3. [Pré-requisitos](#3-pré-requisitos)
+4. [Variáveis de ambiente](#4-variáveis-de-ambiente)
+5. [Banco de dados](#5-banco-de-dados)
+6. [Como rodar localmente](#6-como-rodar-localmente)
+7. [Deploy (TiDB + Render + Vercel)](#7-deploy-tidb--render--vercel)
+8. [Tempo real (SSE) e notificações](#8-tempo-real-sse-e-notificações)
+9. [PWA](#9-pwa)
+10. [Integração com IA (Google Gemini)](#10-integração-com-ia-google-gemini)
+11. [Documentação da API (Swagger / OpenAPI)](#11-documentação-da-api-swagger--openapi)
+12. [Segurança (OWASP Top 10)](#12-segurança-owasp-top-10)
+13. [Testes](#13-testes)
+14. [Decisões de projeto](#14-decisões-de-projeto)
+15. [Solução de problemas](#15-solução-de-problemas)
+
+---
+
+## 1. Arquitetura
 
 ```
-┌────────────────────────────────────────────────────────┐
-│               FRONTEND (React 19 + Vite)               │
-│  • PWA (Service Worker + Manifest + Cache Offline)     │
-│  • Tailwind CSS 4 + Shadcn/ui + Lucide Icons           │
-│  • Recharts (Gráficos Dinâmicos) + SSE Client          │
-└──────────────────────────┬─────────────────────────────┘
-                           │ HTTP / REST / SSE EventSource
-                           ▼
-┌────────────────────────────────────────────────────────┐
-│              BACKEND (Spring Boot 4 / Java 17)         │
-│  • Rate Limiting Filter & Security Headers (OWASP)     │
-│  • Camadas: Controller ➔ Service ➔ Repository ➔ Entity  │
-│  • SseNotificacaoService (Broadcasting em Tempo Real)  │
-│  • AiService (Google Gemini API - Plano Gratuito)      │
-│  • SpringDoc OpenAPI / Swagger UI                      │
-└──────────────────────────┬─────────────────────────────┘
-                           │ JDBC / JPA Hibernate
-                           ▼
-┌────────────────────────────────────────────────────────┐
-│                   BANCO DE DADOS                       │
-│  • MySQL 8.0 (Persistência relacional transacional)    │
-└────────────────────────────────────────────────────────┘
+ Navegador (PWA instalável)                         Internet
+ ┌───────────────────────────┐
+ │ React 19 + Vite           │   HTTPS (fetch / axios, Authorization: Bearer <JWT>)
+ │ Service Worker + Manifest │ ───────────────────────────────┐
+ └─────────────▲─────────────┘                                │
+               │ arquivos estáticos                           ▼
+ ┌─────────────┴─────────────┐          ┌───────────────────────────────────────┐
+ │ Vercel (frontend)         │          │ Render (backend – Docker)             │
+ │ SPA + cabeçalhos/CSP      │          │ Spring Boot 4 · Java 17               │
+ └───────────────────────────┘          │  Controller → Service → Repository    │
+                                        │  TokenService (JWT HS256)             │
+                                        │  SseNotificacaoService (tempo real)   │
+                                        │  AiService ───────────► Google Gemini │
+                                        │  RateLimitingFilter · SecurityHeaders │
+                                        └──────────────────┬────────────────────┘
+                                                           │ JDBC + TLS (VERIFY_IDENTITY)
+                                                           ▼
+                                        ┌───────────────────────────────────────┐
+                                        │ TiDB Cloud (MySQL compatível)         │
+                                        └───────────────────────────────────────┘
+```
+
+**Stack**
+
+| Camada | Tecnologias |
+| :-- | :-- |
+| Frontend | React 19, React Router 7, Vite 8, Axios, Recharts, Lucide, **CSS próprio** (design system em `frontend/src/styles/app.css`, tema claro/escuro) |
+| Backend | Spring Boot 4.0.6, Java 17, Spring Data JPA/Hibernate, Bean Validation, Spring Mail, SpringDoc OpenAPI |
+| Banco | TiDB Cloud em produção; MySQL 8 em desenvolvimento local; H2 em memória nos testes |
+| Tempo real | Server-Sent Events (SSE) |
+| IA | Google Gemini (plano gratuito) |
+| Deploy | Vercel (front), Render (back, via `backend/Dockerfile`), TiDB Cloud (banco) |
+
+**Estrutura do repositório**
+
+```
+backend/                      API Spring Boot
+  src/main/java/com/ifpr/backend/
+    config/                   CORS, filtros de segurança, OpenAPI, rate limit
+    controller/               endpoints REST (e /api/v1/stream do SSE)
+    service/                  regras de negócio, TokenService (JWT), SessaoService, SSE, IA
+    repository/ model/ dto/ exception/
+  src/test/                   testes JUnit 5 + Mockito
+frontend/                     SPA React
+  public/                     manifest, sw.js (service worker), ícones, offline.html
+  src/
+    components/ui/            botões, campos, modal, toasts… (reutilizáveis)
+    components/layout/        AppLayout (SSE global), menu da conta, moldura de login
+    pages/                    Login, Painel, Carteiras, Categorias, Relatórios…
+    services/                 AuthContext, sessionStore (sessão por aba), SseService
+    styles/app.css            todo o CSS do sistema
+docker-compose.yml            ambiente local completo (MySQL + back + front)
 ```
 
 ---
 
-## ✅ 2. Cobertura dos Requisitos Mínimos Obrigatórios
+## 2. Requisitos da atividade e onde estão atendidos
 
-### 2.1 Integração Completa (Item 1.1)
-- Frontend e backend **100% integrados**, sem dados mockados.
-- Persistência real em banco MySQL com integridade referencial:
-  - Autenticação de usuários com senha criptografada em BCrypt.
-  - Carteiras pessoais e colaborativas com controle de múltiplos membros.
-  - CRUD de transações financeiras (receitas e despesas) vinculadas a categorias e usuários.
-  - Histórico de auditoria indicando autor da criação e última edição.
-
-### 2.2 Comunicação em Tempo Real (Item 1.2)
-- Implementada via **Server-Sent Events (SSE)** em `/api/v1/sse/subscribe`.
-- **Comportamento em produção:** quando qualquer membro adiciona, edita ou exclui uma movimentação em uma carteira compartilhada, **o saldo e a lista de transações dos outros membros são atualizados instantaneamente em tempo real**, exibindo uma notificação flutuante com o autor e valor da alteração.
-
-### 2.3 Relatórios & Extratos (Item 1.3)
-- Página dedicada em `/relatorios`:
-  - **Filtros e Presets de Período**: Mês Atual, Mês Anterior, Últimos 3 Meses, Ano Atual e Filtro por Calendário Personalizado.
-  - **Filtros Combinados**: por tipo (Receita/Despesa), por categoria e por membro da carteira.
-  - **Indicadores Executivos (KPIs)**: Total de Receitas, Total de Despesas, Saldo Líquido, Taxa de Poupança (`%`) e Média de Gasto Diário.
-  - **Visualização Gráfica**:
-    - Distribuição de despesas por categoria (*Gráfico Donut/Pizza*).
-    - Comparativo mensal de receitas vs. despesas (*Gráfico de Barras Duplo*).
-  - **Distribuição de Membros**: transparência indicando quanto cada participante aportou ou gastou na carteira.
-  - **Exportação de Dados**:
-    - Download em planilha **CSV** (com UTF-8 BOM, compatível com Excel e LibreOffice).
-    - Impressão executiva e **Exportação PDF** via layout nativo `@media print` formatado para folha A4.
-
-### 2.4 Integração com Inteligência Artificial (Item 1.4)
-- **Provedor:** Google Gemini (`gemini-flash-lite-latest` / `gemini-3.8-flash`) via Google AI Studio.
-- **Custo:** **R$ 0,00 (Plano gratuito permanente, sem necessidade de cartão de crédito)**.
-- **Funcionalidade Real:**
-  - O backend consolida o extrato financeiro da carteira (taxa de poupança, categorias com maior gasto, ritmo diário e distribuição de membros) e envia ao Gemini.
-  - O modelo processa um diagnóstico executivo contendo:
-    1. **Score de Saúde Financeira** (nota de 0 a 100 com badge dinâmico: *Excelente, Saudável, Atenção ou Crítico*).
-    2. **Resumo Executivo** da carteira.
-    3. **Pontos Fortes & Positivos** detectados no período.
-    4. **Pontos de Atenção & Riscos** orçamentários.
-    5. **Recomendações Práticas** e aplicáveis para economizar.
-- **Segurança da Chave:** A chave **nunca é exposta ao frontend**. Fica isolada no backend através do arquivo `application-secrets.properties` ou da variável `GEMINI_API_KEY`.
-
-### 2.5 PWA - Progressive Web App (Item 1.5)
-- **Instalável**: `manifest.webmanifest` e `manifest.json` com nome, descrição, cores do tema, ícones responsivos (192x192 e 512x512) e modo de exibição `standalone`.
-- **Banner de Instalação Nativo**: Detecta o evento `beforeinstallprompt` e oferece botão *"Instalar Aplicativo"* no menu lateral para desktop e mobile.
-- **Suporte Offline**:
-  - `sw.js` com pré-cache do App Shell (HTML, CSS, JS, fontes, ícones).
-  - Estratégia `Network First` com fallback automático para o cache quando desconectado da internet.
-  - Estratégia `Cache First` para recursos estáticos com revalidação em segundo plano.
-
-### 2.6 Segurança Alinhada ao OWASP Top 10 (Item 1.6)
-- **A01: Broken Access Control**: Verificação de permissões em cascata na camada de serviço (`validarMembro` e `validarPermissaoEscrita`) em todas as rotas de carteiras, transações, membros, relatórios e IA.
-- **A02: Cryptographic Failures**: Senhas criptografadas com hash irreversível **BCrypt** (`PasswordEncoder`). Chaves e senhas isoladas em arquivos ignorados pelo Git (`application-secrets.properties`).
-- **A03: Injection (SQL Injection)**: Persistência gerenciada via Spring Data JPA com consultas parametrizadas (PreparedStatements).
-- **A04: Insecure Design & Rate Limiting**: Filtro `RateLimitingFilter.java` ativo nas rotas sensíveis (`/auth/login`, `/auth/register`, `/auth/forgot-password`) limitando requisições por IP contra ataques de força bruta (HTTP 429).
-- **A05: Security Misconfiguration**: Filtro `SecurityHeadersFilter.java` injetando cabeçalhos de segurança HTTP em todas as respostas:
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY` (anti-clickjacking)
-  - `X-XSS-Protection: 1; mode=block`
-  - `Referrer-Policy: strict-origin-when-cross-origin`
-  - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
-  - `Cache-Control: no-store` para respostas de autenticação e dados bancários.
-
-### 2.7 Arquitetura, Qualidade e Testes (Item 1.7)
-- Padrões de projeto com separação estrita de responsabilidades:
-  - `Controller`: Endpoints REST e serialização HTTP.
-  - `Service`: Regras de negócio, cálculos, controle de acesso e segurança.
-  - `Repository`: Consultas JPA e operações de banco.
-  - `DTO`: Transferência de dados sem expor entidades JPA.
-  - `Exception`: Tratamento global padronizado via `@RestControllerAdvice`.
-- **Testes Automatizados (JUnit 5 + Mockito)**:
-  - `AuthServiceTest`: validação de cadastro, criptografia BCrypt, e-mail duplicado e login.
-  - `TransacaoServiceTest`: criação de transações, permissão de escrita, cálculos de saldo e taxa de poupança no relatório.
-  - `AiServiceTest`: validação de status da IA, detecção de chave pendente e geração sem dados.
-  - Execução: `./mvnw test` (100% de sucesso).
-
-### 2.8 Implantação e Deploy (Item 1.8)
-- Configuração pronta para deploy com:
-  - `docker-compose.yml`: Orquestração completa de MySQL 8 + Backend + Frontend Nginx com 1 comando.
-  - `backend/Dockerfile`: Multi-stage build com JRE Alpine leve e usuário não-root.
-  - `frontend/Dockerfile` + `frontend/nginx.conf`: Nginx otimizado com SPA routing e compressão gzip.
-  - `frontend/vercel.json`: Suporte nativo para deploy instantâneo na Vercel.
-
-### 2.9 Documentação da API com OpenAPI / Swagger (Item 1.9)
-- Documentação interativa Swagger UI acessível em:
-  - **Swagger UI**: `http://localhost:8081/swagger-ui/index.html`
-  - **Especificação OpenAPI JSON**: `http://localhost:8081/v3/api-docs`
+| Item | O que foi feito | Onde |
+| :-- | :-- | :-- |
+| 1.1 Integração completa | Front e back integrados, sem dados mockados; autenticação, carteiras, transações e compartilhamento persistidos no banco | `frontend/src/services/*`, `backend/.../controller` |
+| 1.2 Tempo real | **SSE** global: avisa os outros membros de qualquer alteração em carteira compartilhada, em qualquer tela | [Seção 8](#8-tempo-real-sse-e-notificações) |
+| 1.3 Relatórios | Resumo do período, gráficos por categoria e por mês, extrato, exportação **CSV** e **PDF** (impressão) | `frontend/src/pages/Relatorios` |
+| 1.4 IA | Diagnóstico financeiro com nota de 0–100, pontos fortes/riscos e recomendações | [Seção 10](#10-integração-com-ia-google-gemini) |
+| 1.5 PWA | Instalável, funciona offline (casca do app), avisa nova versão | [Seção 9](#9-pwa) |
+| 1.6 Segurança | JWT assinado, controle de acesso por carteira, rate limit, cabeçalhos HTTP + CSP, segredos fora do Git | [Seção 12](#12-segurança-owasp-top-10) |
+| 1.7 Arquitetura e testes | Camadas Controller → Service → Repository, DTOs, tratamento global de erros, testes unitários | [Seção 13](#13-testes) |
+| 1.8 Deploy | Vercel + Render + TiDB, link no topo deste README | [Seção 7](#7-deploy-tidb--render--vercel) |
+| 1.9 Documentação | Este README, variáveis de ambiente e Swagger | [Seção 4](#4-variáveis-de-ambiente), [11](#11-documentação-da-api-swagger--openapi) |
 
 ---
 
-## 🚀 3. Como Rodar a Aplicação Localmente
+## 3. Pré-requisitos
 
-### Opção A: Execução Rápida via Docker Compose (Recomendada)
-
-Com o Docker instalado, execute na raiz do projeto:
-
-```bash
-docker compose up -d --build
-```
-
-- **Frontend:** `http://localhost:3000`
-- **Backend API:** `http://localhost:8081`
-- **Swagger UI:** `http://localhost:8081/swagger-ui/index.html`
-- **MySQL:** Porta `3306`
+- **Java 17** ou superior (o projeto compila com `java.version = 17`)
+- **Node.js 20** ou superior e npm
+- **Maven**: não precisa instalar, o projeto traz o Maven Wrapper (`mvnw` / `mvnw.cmd`)
+- Um banco **MySQL-compatível**: a conta gratuita do TiDB Cloud (padrão do projeto) **ou** um MySQL 8 local
+- (Opcional) **Docker**, para subir tudo com `docker compose`
+- (Opcional) Chave gratuita do Google AI Studio para a IA
 
 ---
 
-### Opção B: Execução Manual (Desenvolvimento)
+## 4. Variáveis de ambiente
 
-#### 1. Pré-requisitos
-- **Java 17+**
-- **Node.js 18+** e npm
-- **MySQL 8+** ativo na porta 3306
+### Backend
 
-#### 2. Configurando o Banco de Dados
-No MySQL, crie o banco da aplicação:
+Localmente, coloque-as em `backend/src/main/resources/application-secrets.properties` (arquivo **ignorado pelo Git**;
+use `application-secrets.properties.example` como modelo). No Render, cadastre-as em *Environment*.
+
+| Variável | Obrigatória | Descrição |
+| :-- | :-: | :-- |
+| `DB_USERNAME` | sim | Usuário do banco. No TiDB Cloud precisa do **prefixo do cluster**: `PREFIXO.root` |
+| `DB_PASSWORD` | sim | Senha do banco |
+| `JWT_SECRET` | sim | Segredo para assinar os tokens, **mínimo 32 caracteres**. Sem ele o servidor **não inicia**. Gere com `openssl rand -base64 48` |
+| `DB_URL` | não | URL JDBC. Padrão: o cluster TiDB do projeto. Para MySQL local: `jdbc:mysql://localhost:3306/financeiro` |
+| `CORS_ALLOWED_ORIGINS` | não | Origens do front permitidas, separadas por vírgula. Padrão: localhost + o domínio da Vercel. **Ajuste se o domínio mudar** |
+| `JWT_EXPIRATION_SECONDS` | não | Validade do token. Padrão: `28800` (8 horas) |
+| `MAIL_USERNAME` | não* | Conta Gmail que envia o e-mail de recuperação de senha |
+| `SPRING_MAIL_PASSWORD` | não* | **Senha de app** do Gmail (não é a senha da conta). No arquivo local: `spring.mail.password` |
+| `GEMINI_API_KEY` | não** | Chave do Google AI Studio |
+| `GEMINI_MODEL` | não | Modelo do Gemini. Padrão: `gemini-flash-lite-latest` |
+| `PORT` | não | Porta HTTP. Padrão `8081` (o Render define sozinho) |
+
+\* Sem e-mail configurado, tudo funciona, exceto o envio do código de "esqueci minha senha".
+\*\* Sem a chave, o sistema funciona e o card de IA avisa que a análise não está ativada.
+
+### Frontend
+
+| Variável | Onde | Descrição |
+| :-- | :-- | :-- |
+| `VITE_API_BASE_URL` | `frontend/.env` (local) · *Environment Variables* da Vercel | URL base da API, **sem barra no final**. Padrão: `http://localhost:8081`. Em produção: `https://controle-financeiro-2026-backend.onrender.com` |
+
+> `VITE_API_BASE_URL` é lida **na hora do build**. Se mudar na Vercel, faça um novo deploy.
+
+### Docker Compose
+
+Copie `.env.example` para `.env` e preencha `DB_PASSWORD` e `JWT_SECRET` (o `.env` não deve ir para o Git).
+
+---
+
+## 5. Banco de dados
+
+O Hibernate cria e atualiza as tabelas sozinho (`spring.jpa.hibernate.ddl-auto=update`). Basta existir o banco vazio.
+
+### Opção A: TiDB Cloud (usada em produção)
+
+1. Crie um cluster gratuito em https://tidbcloud.com.
+2. Em **Connect**, copie host, porta (`4000`), usuário e senha. O usuário tem o formato `PREFIXO.root`;
+   **sem o prefixo a conexão é recusada** (`Missing user name prefix`).
+3. O banco padrão é `test`. Se preferir outro, crie-o e ajuste o nome em `DB_URL`.
+4. A conexão exige TLS: a URL padrão já traz `sslMode=VERIFY_IDENTITY`.
+5. Se o cluster estiver pausado por inatividade, retome-o no painel.
+
+### Opção B: MySQL local
+
 ```sql
-CREATE DATABASE financeiro;
+CREATE DATABASE financeiro CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-#### 3. Configurando o Backend (Spring Boot)
-1. Acesse a pasta do backend:
-   ```bash
-   cd backend
-   ```
-2. Crie o arquivo de segredos locais em `src/main/resources/application-secrets.properties`:
-   ```properties
-   spring.datasource.password=sua_senha_do_mysql
-   spring.mail.password=sua_senha_de_app_gmail
-   jwt.secret=string_secreta_com_pelo_menos_32_caracteres_12345
-   jwt.expiration=1000000
+Defina `DB_URL=jdbc:mysql://localhost:3306/financeiro`, `DB_USERNAME=root` e `DB_PASSWORD=<sua senha>`.
 
-   # Chave Gratuita do Google Gemini (https://aistudio.google.com/app/apikey)
-   gemini.api.key=SUA_CHAVE_GEMINI_AQUI
-   ```
-3. Execute o backend:
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-   *(No Windows: `mvnw.cmd spring-boot:run`)*  
-   O backend inicializará em `http://localhost:8081`.
-
-#### 4. Configurando o Frontend (React + Vite)
-1. Em outro terminal, acesse a pasta do frontend:
-   ```bash
-   cd frontend
-   npm install
-   ```
-2. Inicie o servidor Vite:
-   ```bash
-   npm run dev
-   ```
-   Acesse a aplicação no navegador em `http://localhost:5173`.
+> **O XAMPP/MySQL local só é necessário na opção B.** Usando o TiDB hospedado, não precisa iniciá-lo.
 
 ---
 
-## 🔑 4. Como Obter e Configurar a Chave do Google Gemini (Custo R$ 0,00)
+## 6. Como rodar localmente
 
-1. Acesse o **Google AI Studio**: [https://aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
-2. Faça login com qualquer conta Google (Gmail comum).
-3. Clique em **"Create API key"** (não é exigido nenhum cartão de crédito).
-4. Copie a chave gerada e cole no arquivo `backend/src/main/resources/application-secrets.properties`:
-   ```properties
-   gemini.api.key=AIzaSy...sua_chave...
-   ```
-   *(Ou defina a variável de ambiente `$env:GEMINI_API_KEY="AIzaSy..."` no terminal).*
+São **dois terminais**, um para o backend e outro para o frontend. O banco pode ser o TiDB hospedado
+(nada para subir) ou um MySQL local.
 
----
+### Opção A: manual
 
-## 🧪 5. Execução dos Testes Automatizados
-
-Para rodar a suíte completa de testes unitários e de integração do backend:
+**Terminal 1: backend**
 
 ```bash
 cd backend
-./mvnw test
+cp src/main/resources/application-secrets.properties.example src/main/resources/application-secrets.properties
+# edite o arquivo: DB_USERNAME, DB_PASSWORD, JWT_SECRET (e, se quiser, e-mail e GEMINI_API_KEY)
+./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 ```
+
+A API sobe em `http://localhost:8081`. Se aparecer `Access denied ... using password: NO`, o arquivo de
+segredos não foi encontrado ou `DB_PASSWORD` está vazia (veja a [seção 15](#15-solução-de-problemas)).
+
+**Terminal 2: frontend**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Acesse `http://localhost:5173`. Sem `.env`, o front aponta para `http://localhost:8081`. Para usar a API do Render
+a partir do front local, crie `frontend/.env` com `VITE_API_BASE_URL=https://controle-financeiro-2026-backend.onrender.com` e inclua
+`http://localhost:5173` em `CORS_ALLOWED_ORIGINS` no Render.
+
+> Em desenvolvimento (`npm run dev`) o service worker **não é registrado** (e qualquer SW antigo é removido).
+> Para testar o PWA, use `npm run build && npm run preview` (porta 4173).
+
+### Opção B: Docker Compose (MySQL + back + front)
+
+```bash
+cp .env.example .env            # preencha DB_PASSWORD e JWT_SECRET
+docker compose up --build
+```
+
+Front em `http://localhost:3000`, API em `http://localhost:8081`, MySQL em `localhost:3306`.
 
 ---
 
-## 👥 Usuário de Demonstração
+## 7. Deploy (TiDB + Render + Vercel)
 
-Ao iniciar pela primeira vez com o banco limpo, o sistema cria automaticamente um usuário de testes via `DataInitializer`:
+Ordem sugerida: **banco → backend → frontend → ajustar CORS**.
 
-| Campo | Valor |
-| :--- | :--- |
-| **E-mail** | `usuario@teste.com` |
-| **Senha** | `123456User!` |
+### 7.1 Banco (TiDB Cloud)
+Veja a [seção 5](#5-banco-de-dados). Anote host, usuário (com prefixo) e senha.
+
+### 7.2 Backend (Render)
+
+1. *New → Web Service* a partir do repositório.
+2. **Root Directory:** `backend` · **Runtime:** Docker (usa `backend/Dockerfile`, build multi-estágio com JRE Alpine e usuário não-root).
+3. *Environment*: cadastre `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS` (com a URL da Vercel),
+   e, se for usar, `GEMINI_API_KEY`, `MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`.
+4. Faça o deploy e abra `https://controle-financeiro-2026-backend.onrender.com/swagger-ui/index.html` para conferir.
+
+### 7.3 Frontend (Vercel)
+
+1. *Add New → Project* a partir do repositório.
+2. **Root Directory:** `frontend` · Framework: Vite · Build: `npm run build` · Output: `dist`.
+3. *Environment Variables*: `VITE_API_BASE_URL=https://controle-financeiro-2026-backend.onrender.com`.
+4. O `frontend/vercel.json` já cuida das rotas do SPA (rewrite para `index.html`) e dos cabeçalhos
+   (cache imutável de `/assets`, `sw.js` sem cache, CSP e demais cabeçalhos de segurança).
+
+### 7.4 Depois do deploy
+
+- Confirme que o domínio da Vercel está em `CORS_ALLOWED_ORIGINS` no Render (sem barra no final).
+- Se a API ficar em outro domínio que não `*.onrender.com`, ajuste também o `connect-src` da CSP em `frontend/vercel.json`.
+- Faça login no link publicado e lance uma transação para validar o ciclo completo.
+
+---
+
+## 8. Tempo real (SSE) e notificações
+
+**Quem é notificado.** Quando um membro cria, edita ou exclui uma transação, o backend avisa o **dono e todos os
+membros** da carteira (`SseNotificacaoService.notificarMembrosCarteira`), em todas as abas que cada um tiver aberta.
+
+**Onde a pessoa recebe.** O `AppLayout` mantém **uma conexão única** durante toda a sessão autenticada. Por isso
+o aviso aparece **em qualquer tela** (Painel, Carteiras, Categorias, Relatórios, Alterar senha), inclusive com um modal aberto.
+
+**O que o aviso mostra:** a **carteira** (título), **quem** fez e **o que** mudou.
+
+Exemplo: Jorge compartilhou a carteira "Casa" com Ana.
+
+| Quem age | O que Jorge vê | O que Ana vê (em qualquer tela) |
+| :-- | :-- | :-- |
+| Jorge lança na carteira **pessoal** dele | confirmação do próprio lançamento | nada (ela não participa dessa carteira) |
+| Jorge lança uma despesa na carteira **"Casa"** | confirmação do próprio lançamento | **Casa**: *Jorge adicionou uma despesa: "Mercado" · R$ 150,50* |
+| Ana edita ou exclui na **"Casa"** | **Casa**: *Ana editou um lançamento…* | confirmação do próprio lançamento |
+
+Também geram aviso: criar/editar/excluir categoria, atualizar a carteira, adicionar/remover membro e mudar permissão
+(a pessoa afetada vê, por exemplo, *"Jorge compartilhou esta carteira com você (editor)"*).
+
+**Detalhes técnicos**
+
+- O front usa `fetch()` com leitura de *stream*, e não `EventSource`, para enviar o token no cabeçalho
+  `Authorization`. Assim **o token nunca vai na URL**, onde ficaria registrado em logs.
+- Reconexão automática com espera crescente (importante porque o Render gratuito "acorda" devagar), vigia de
+  conexão parada (o servidor envia um `ping` a cada 25 s) e reconexão imediata ao voltar a internet ou a aba ao foco.
+- Se o servidor responder `401`, a sessão é encerrada e a pessoa volta ao login.
+- Os avisos usam a camada superior do navegador (`popover`), então não ficam escondidos atrás de janelas modais.
+- Quem faz a ação não recebe o aviso do evento (o servidor envia a todos; o front descarta o do próprio autor).
+
+---
+
+## 9. PWA
+
+- **Instalável:** `manifest.webmanifest` com nome, `start_url`, `display: standalone`, ícones PNG 192/512, ícone
+  *maskable* e atalhos (Painel, Relatórios, Carteiras). Ícone de iOS (`apple-touch-icon`) incluído.
+  Instale pelo botão do navegador ou por **Conta → Instalar aplicativo**.
+- **Funciona offline (`public/sw.js`):**
+
+  | Recurso | Estratégia |
+  | :-- | :-- |
+  | Páginas (HTML) | rede primeiro; sem internet, abre a casca do app e, em último caso, `offline.html` |
+  | `/assets/*` (JS/CSS com hash) | cache primeiro (o nome muda a cada build) |
+  | Ícones, fontes e manifest | usa o cache e atualiza em segundo plano |
+  | API, login e SSE | **nunca** passam pelo cache |
+
+- **Sem dados financeiros em cache.** Só arquivos estáticos são guardados, então trocar de conta ou sair não deixa dados para trás.
+- **Atualização:** quando há versão nova, aparece o aviso *"Há uma nova versão do aplicativo"* com o botão **Atualizar**
+  (a troca não acontece sozinha, para não interromper um lançamento).
+- **Aviso de offline:** uma faixa informa quando o aparelho está sem conexão.
+
+**Como testar:** `npm run build && npm run preview`, abra `http://localhost:4173`, faça login, e no DevTools
+(*Application → Service Workers*) marque **Offline** e recarregue: o app abre e mostra o aviso de sem conexão.
+*Application → Manifest* deve listar os ícones sem erros.
+
+---
+
+## 10. Integração com IA (Google Gemini)
+
+O backend consolida os números da carteira no período (taxa de poupança, categorias com mais gasto, ritmo diário,
+distribuição entre membros), envia ao Gemini e devolve: **nota de saúde financeira (0–100)**, resumo executivo,
+pontos fortes, pontos de atenção e recomendações. Aparece no **Painel** e nos **Relatórios** (botão *Gerar análise*).
+
+**Como configurar a chave (gratuita, sem cartão):**
+
+1. Acesse https://aistudio.google.com/app/apikey e entre com uma conta Google.
+2. Clique em **Create API key** e copie a chave.
+3. Informe-a ao backend:
+   - **Local:** em `application-secrets.properties`, `GEMINI_API_KEY=sua_chave`
+   - **Render:** variável de ambiente `GEMINI_API_KEY`
+   - ou, no terminal: PowerShell `$env:GEMINI_API_KEY="sua_chave"` · Linux/macOS `export GEMINI_API_KEY=sua_chave`
+4. Reinicie o backend. (Opcional: `GEMINI_MODEL` troca o modelo; padrão `gemini-flash-lite-latest`.)
+
+A chave **fica só no backend** e nunca é enviada ao navegador. Sem chave, o card mostra "análise não ativada".
+
+---
+
+## 11. Documentação da API (Swagger / OpenAPI)
+
+- **Swagger UI:** `http://localhost:8081/swagger-ui/index.html` (local) · `https://controle-financeiro-2026-backend.onrender.com/swagger-ui/index.html` (produção)
+- **OpenAPI JSON:** `/v3/api-docs`
+
+**Para testar rotas protegidas:** execute `POST /auth/login` (por exemplo com o usuário de demonstração), copie o
+valor de `accessToken`, clique em **Authorize** e cole o token (sem a palavra `Bearer`).
+
+---
+
+## 12. Segurança (OWASP Top 10)
+
+| Risco | Medida adotada |
+| :-- | :-- |
+| **A01 Broken Access Control** | Todo endpoint de dados exige token. Cada operação confere se a pessoa é membro/dono/editor da carteira (`validarMembro`, `validarPapelDono`, `validarPermissaoEscrita`). As rotas `/user` só operam sobre a **própria conta** |
+| **A02 Cryptographic Failures** | Senhas com **BCrypt**; tokens **JWT HS256** assinados com `JWT_SECRET`; comunicação TLS com o banco (`VERIFY_IDENTITY`) e HTTPS na Vercel/Render |
+| **A03 Injection** | Spring Data JPA com consultas parametrizadas; validação de entrada com Bean Validation; React escapa o conteúdo exibido (XSS) |
+| **A04 Insecure Design** | Rate limit nas rotas de login, cadastro, "esqueci a senha" e redefinição (15 requisições/min por IP → `429`); código de recuperação gerado com `SecureRandom` |
+| **A05 Security Misconfiguration** | Cabeçalhos no backend (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`) e no frontend (os mesmos + **Content-Security-Policy**); CORS restrito às origens configuradas |
+| **A07 Authentication Failures** | Login responde sempre *"Credenciais inválidas."* (não revela se o e-mail existe); token com validade (8 h) e assinatura verificada em toda requisição; `401` encerra a sessão no front |
+| **A09 Logging** | O token **não trafega mais na URL** do SSE (só no cabeçalho), evitando vazamento em logs |
+| **Segredos** | Nenhuma credencial no repositório: banco, JWT, e-mail e chave da IA vêm de variáveis de ambiente ou do arquivo de segredos ignorado pelo Git |
+
+**Correções feitas na revisão de segurança**
+
+- O token antigo tinha o formato `token_bearer_<id>_<uuid>` e o servidor só lia o `<id>`: qualquer pessoa podia **forjar um token e agir como outro usuário**.
+  Agora o token é um JWT assinado (`TokenService`); alterar qualquer parte invalida a assinatura (coberto por `TokenServiceTest`).
+- As rotas `/user` (listar, alterar e excluir usuários) eram **públicas**; agora exigem login e só atuam sobre a própria conta.
+- O login aceitava o **próprio hash BCrypt como senha** (comparação direta com o valor salvo); a comparação em texto puro agora só vale para contas legadas sem hash.
+- O login diferenciava "e-mail não encontrado" de "senha incorreta" (enumeração de usuários); agora a mensagem é única.
+- `POST /auth/reset-password` (código de 6 dígitos) entrou no rate limit.
+
+**Limitações conhecidas (e o que seria o próximo passo)**
+
+- O token fica em `sessionStorage` (necessário para ter uma conta por aba). A CSP reduz o risco de XSS, mas não elimina; uma evolução seria *refresh token* em cookie `HttpOnly`.
+- Não há revogação do token no servidor: "Sair" apaga o token do navegador, e ele continua válido até expirar (8 h).
+- O rate limit é em memória e por IP (reinicia com o servidor e não é compartilhado entre instâncias); um Redis resolveria.
+- O usuário de demonstração é criado também no ambiente publicado; remova o `DataInitializer` ou troque a senha depois da apresentação.
+- `ddl-auto=update` é prático para o projeto; em produção real o ideal são migrações (Flyway).
+
+---
+
+## 13. Testes
+
+```bash
+cd backend
+./mvnw test          # Windows: mvnw.cmd test
+```
+
+| Classe | O que cobre |
+| :-- | :-- |
+| `AuthServiceTest` | cadastro, BCrypt, e-mail duplicado, login, mensagem única de erro, recusa do hash como senha |
+| `TokenServiceTest` | geração e validação de JWT; recusa token forjado, adulterado, expirado ou de outro segredo |
+| `TransacaoServiceTest` | criação de transações, permissão de escrita, cálculo de saldo e taxa de poupança |
+| `AiServiceTest` | status da IA, chave pendente e geração sem dados |
+| `BackendApplicationTests` | o contexto Spring sobe (H2 em memória, `src/test/resources`) |
+
+No frontend, `npm run build` valida a compilação do projeto.
+
+---
+
+## 14. Decisões de projeto
+
+- **SSE em vez de WebSocket.** O fluxo é só do servidor para o cliente (avisos). SSE é mais simples, usa HTTP comum
+  (passa por proxies do Render/Vercel) e reconecta com facilidade. Para ainda poder enviar o cabeçalho `Authorization`,
+  o front lê o stream com `fetch`.
+- **Conexão SSE única na raiz do layout**, e não uma por tela: o aviso chega em qualquer página, sem duplicar conexões.
+  As telas escutam eventos internos (`app:transacao-alterada`, `app:carteira-alterada`) e se atualizam.
+- **JWT com `TokenService` próprio, só com a JDK (HmacSHA256).** O projeto usa apenas `spring-security-crypto`
+  (para o BCrypt), sem Spring Security completo. Um serviço pequeno e testado evita uma dependência grande,
+  e o `SessaoService` centraliza "quem está chamando", no lugar do código que se repetia em cada controller.
+- **Sessão por aba (`sessionStorage`).** Permite duas contas em abas diferentes ao mesmo tempo (`localStorage` é
+  compartilhado entre abas e a última conta logada sobrescreveria as outras). O custo: fechar a aba encerra a sessão.
+  Uma aba **duplicada** herda a sessão da original (comportamento do navegador).
+- **CSS próprio em vez de Tailwind/shadcn.** Um único `app.css` com tokens (cores, espaçamento, raios), tema claro/escuro,
+  responsivo (barra lateral no desktop, barra inferior no celular) e regras de impressão. Os componentes (`components/ui`)
+  são reutilizados em todas as telas, o que mantém a interface coerente e simples.
+- **Service worker sem dados da API.** Cache só do que é estático; dados financeiros ficam sempre online e fora do cache.
+- **Banco MySQL-compatível (TiDB Cloud).** Plano gratuito e compatível com o driver MySQL e o Hibernate já usados.
+- **Camadas e DTOs.** Controllers só tratam HTTP; regras e permissões ficam nos services; entidades JPA não são expostas
+  diretamente nas respostas mais sensíveis (login usa `LoginResponseDTO`/`UserResponseDTO`).
+- **Configuração por variáveis de ambiente** (URL do banco, CORS, JWT, e-mail, IA): o mesmo código roda local, no Docker e no Render.
+
+---
+
+## 15. Solução de problemas
+
+| Sintoma | Causa provável e solução |
+| :-- | :-- |
+| `Access denied for user ... (using password: NO)` | A senha chegou vazia: o `application-secrets.properties` não está em `src/main/resources` desta cópia do projeto, ou `DB_PASSWORD` está em branco. Rode `mvnw clean spring-boot:run` depois de corrigir |
+| `Missing user name prefix` | No TiDB Cloud o usuário deve ser `PREFIXO.root`, não só `root` |
+| `Access denied ... (using password: YES)` | Senha errada ou redefinida no TiDB. Gere uma nova em *Connect → Reset password* e atualize o arquivo local **e** o Render |
+| Servidor não inicia: *"Defina jwt.secret (JWT_SECRET)…"* | Falta `JWT_SECRET` (mínimo 32 caracteres) no arquivo de segredos ou no Render |
+| Login "não responde" no link publicado | O Render dormiu; aguarde cerca de 1 minuto e tente de novo |
+| Erro de CORS no navegador | A URL do front não está em `CORS_ALLOWED_ORIGINS` (sem barra final) |
+| Logado de repente volta ao login | O token expirou (8 h) ou o servidor foi reiniciado com outro `JWT_SECRET` |
+| Não recebo notificações | Confira se a bolinha **"Ao vivo"** está verde no Painel; no Render gratuito a conexão pode cair e reconecta sozinha |
+| Interface antiga depois do deploy | O service worker serviu a versão em cache: use o botão **Atualizar** do aviso, ou *DevTools → Application → Clear storage* |
+| `npm run dev` mostra tela velha | Rode uma vez com o DevTools aberto e recarregue: o app remove service workers antigos em desenvolvimento |

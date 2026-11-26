@@ -21,6 +21,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(erro);
     }
 
+    @ExceptionHandler(NaoAutenticadoException.class)
+    public ResponseEntity<ErroResposta> tratarNaoAutenticado(NaoAutenticadoException ex) {
+        ErroResposta erro = new ErroResposta(
+                HttpStatus.UNAUTHORIZED.value(),
+                ex.getMessage(),
+                LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(erro);
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErroResposta> tratarBusinessException(BusinessException ex) {
         ErroResposta erro = new ErroResposta(

@@ -35,8 +35,8 @@ public class OpenApiConfig {
                                 .name(SECURITY_SCHEME_NAME)
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
-                                .bearerFormat("JWT / Token Bearer")
-                                .description("Insira seu token de autenticação gerado no login (ex: token_bearer_1_uuid).")));
+                                .bearerFormat("JWT")
+                                .description("Faça POST /auth/login, copie o valor de accessToken e cole aqui (sem a palavra Bearer).")));
     }
 }
 

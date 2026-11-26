@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const CHAVE = "tema";
-const CORES = { light: "#f3f5f2", dark: "#0e1411" };
+const CORES = { light: "#f3f5f2", dark: "#111214" };
 
 const lerTema = () => {
     try {

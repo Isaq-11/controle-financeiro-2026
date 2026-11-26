@@ -22,6 +22,7 @@ import com.ifpr.backend.dto.LoginResponseDTO;
 import com.ifpr.backend.dto.ResetPasswordRequestDTO;
 import com.ifpr.backend.exception.BusinessException;
 import com.ifpr.backend.model.Usuario;
+import com.ifpr.backend.service.SessaoService;
 import com.ifpr.backend.service.AuthService;
 import com.ifpr.backend.service.UsuarioService;
 
@@ -29,7 +30,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping
-@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:3000", "http://localhost:8081"})
+@CrossOrigin(origins = { "http://localhost:5173", "http://localhost:3000", "http://localhost:8081" })
 public class AuthController {
 
     @Autowired
@@ -39,19 +40,11 @@ public class AuthController {
     private UsuarioService usuarioService;
 
     // Helper para extrair o ID do usuário a partir do Header de Autorização simples
+    @Autowired
+    private SessaoService sessaoService;
+
     private Usuario extrairUsuarioDoHeader(String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new BusinessException("Usuário não autenticado.");
-        }
-        try {
-            String token = authHeader.replace("Bearer ", "").trim();
-            if (token.startsWith("token_bearer_")) {
-                String[] partes = token.split("_");
-                Long userId = Long.parseLong(partes[2]);
-                return usuarioService.findById(userId);
-            }
-        } catch (Exception e) {}
-        throw new BusinessException("Sessão inválida ou token expirado.");
+        return sessaoService.usuarioDoHeader(authHeader);
     }
 
     // Cadastro de usuário (POST /auth/register)
@@ -70,7 +63,8 @@ public class AuthController {
 
     // Esqueci minha senha (POST /auth/forgot-password)
     @PostMapping("/auth/forgot-password")
-    public ResponseEntity<ForgotPasswordResponseDTO> forgotPassword(@RequestBody @Valid ForgotPasswordRequestDTO request) {
+    public ResponseEntity<ForgotPasswordResponseDTO> forgotPassword(
+            @RequestBody @Valid ForgotPasswordRequestDTO request) {
         ForgotPasswordResponseDTO response = authService.solicitarRecuperacaoSenha(request.getEmail());
         return ResponseEntity.ok(response);
     }
@@ -83,14 +77,16 @@ public class AuthController {
     }
 
     // Perfil do usuário logado (GET /api/v1/users/me)
-    @GetMapping({"/api/v1/users/me", "/user/me"})
-    public ResponseEntity<Usuario> getPerfilLogado(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+    @GetMapping({ "/api/v1/users/me", "/user/me" })
+    public ResponseEntity<Usuario> getPerfilLogado(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
         Usuario usuario = extrairUsuarioDoHeader(authHeader);
         return ResponseEntity.ok(usuario);
     }
 
-    // Alteração de senha da área autenticada (PATCH /api/v1/users/me/password ou POST /user/alterar-senha)
-    @PatchMapping({"/api/v1/users/me/password", "/user/alterar-senha"})
+    // Alteração de senha da área autenticada (PATCH /api/v1/users/me/password ou
+    // POST /user/alterar-senha)
+    @PatchMapping({ "/api/v1/users/me/password", "/user/alterar-senha" })
     public ResponseEntity<Map<String, String>> changePassword(
             @RequestBody @Valid ChangePasswordRequestDTO request,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {

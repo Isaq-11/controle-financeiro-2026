@@ -1,7 +1,6 @@
 package com.ifpr.backend.service;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -12,6 +11,7 @@ import com.ifpr.backend.dto.ForgotPasswordResponseDTO;
 import com.ifpr.backend.dto.LoginResponseDTO;
 import com.ifpr.backend.dto.UserResponseDTO;
 import com.ifpr.backend.exception.BusinessException;
+import com.ifpr.backend.exception.NaoAutenticadoException;
 import com.ifpr.backend.exception.ResourceNotFoundException;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.TokenRedefinicaoSenha;
@@ -45,6 +45,9 @@ public class AuthService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private TokenService tokenService;
 
     // Cadastro de usuário com criptografia BCrypt da senha
     public Usuario cadastrar(Usuario usuario) {
@@ -100,23 +103,28 @@ public class AuthService {
 
     // Autenticação / Login com validação segura BCrypt
     public LoginResponseDTO login(String email, String password) {
+        // Mensagem única para e-mail inexistente e senha errada: não revela quais e-mails estão cadastrados
         Usuario usuario = usuarioRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("Credenciais inválidas! E-mail não encontrado."));
+                .orElseThrow(() -> new NaoAutenticadoException("Credenciais inválidas."));
 
-        boolean senhaValida = passwordEncoder.matches(password, usuario.getPassword()) || usuario.getPassword().equals(password);
+        // Legado: contas antigas podiam ter senha em texto puro. Só aceitamos comparação direta se o
+        // valor guardado NÃO for um hash BCrypt (senão o próprio hash vazado serviria como senha).
+        boolean legadoTextoPuro = !usuario.getPassword().startsWith("$2");
+        boolean senhaValida = passwordEncoder.matches(password, usuario.getPassword())
+                || (legadoTextoPuro && usuario.getPassword().equals(password));
         if (!senhaValida) {
-            throw new BusinessException("Credenciais inválidas! Senha incorreta.");
+            throw new NaoAutenticadoException("Credenciais inválidas.");
         }
 
         // Se a senha ainda estava salva em texto puro, atualiza para hash BCrypt automaticamente
-        if (usuario.getPassword().equals(password)) {
+        if (legadoTextoPuro && usuario.getPassword().equals(password)) {
             usuario.setPassword(passwordEncoder.encode(password));
             usuarioRepository.save(usuario);
         }
 
-        // Gerando token de acesso para a sessão e retornando UserResponseDTO (sem expor a senha)
-        String tokenAcesso = "token_bearer_" + usuario.getId() + "_" + UUID.randomUUID().toString();
-        return new LoginResponseDTO(tokenAcesso, UserResponseDTO.fromEntity(usuario));
+        // Token JWT assinado (HS256) com id e expiração; a resposta nunca inclui a senha
+        String tokenAcesso = tokenService.gerarToken(usuario.getId());
+        return new LoginResponseDTO(tokenAcesso, "Bearer", tokenService.getExpiracaoSegundos(), UserResponseDTO.fromEntity(usuario));
     }
 
     // Solicitação de Recuperação de Senha (Esqueci a senha)
@@ -129,7 +137,7 @@ public class AuthService {
         }
 
         // Criar código numérico único de 6 dígitos
-        String codigo6Digitos = String.format("%06d", new java.util.Random().nextInt(1000000));
+        String codigo6Digitos = String.format("%06d", new java.security.SecureRandom().nextInt(1000000));
         TokenRedefinicaoSenha tokenEntidade = new TokenRedefinicaoSenha();
         tokenEntidade.setUsuario(usuario);
         tokenEntidade.setToken(codigo6Digitos);

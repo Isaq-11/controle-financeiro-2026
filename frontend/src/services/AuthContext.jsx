@@ -1,86 +1,76 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import api from "../configs/axiosConfig";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import api, { EVENTO_SESSAO_INVALIDA } from "../configs/axiosConfig";
+import { definirAviso, expiracaoDoToken, lerSessao, limparSessao, salvarSessao } from "./sessionStore";
 
 const AuthContext = createContext();
 
-// Recupera a sessão sincronicamente no boot para evitar redirecionamentos indesejados no F5/refresh
-const obterSessaoSalva = () => {
-    try {
-        const tokenSalvo = sessionStorage.getItem("token_usuario") || localStorage.getItem("token_usuario");
-        const usuarioSalvo = sessionStorage.getItem("dados_usuario") || localStorage.getItem("dados_usuario");
+const MENSAGEM_EXPIRADA = "Sua sessão expirou. Entre novamente para continuar.";
 
-        if (tokenSalvo && usuarioSalvo) {
-            return JSON.parse(usuarioSalvo);
-        }
-    } catch {
-        sessionStorage.removeItem("dados_usuario");
-        sessionStorage.removeItem("token_usuario");
-        localStorage.removeItem("dados_usuario");
-        localStorage.removeItem("token_usuario");
-    }
-    return null;
-};
+const extrairMensagem = (error, padrao) =>
+    error.response?.data?.mensagem || error.response?.data?.message || error.message || padrao;
 
 export const AuthProvider = ({ children }) => {
-    const [usuarioLogado, setUsuarioLogado] = useState(obterSessaoSalva);
-    const [carregando, setCarregando] = useState(false);
+    // A sessão é lida de forma síncrona no boot DESTA aba: sem piscar a tela de login ao recarregar.
+    const [sessao, setSessao] = useState(lerSessao);
 
+    const usuarioLogado = useMemo(
+        () => (sessao ? { ...sessao.usuario, token: sessao.token } : null),
+        [sessao]
+    );
+
+    const encerrarSessao = useCallback((aviso) => {
+        limparSessao();
+        if (aviso) definirAviso(aviso);
+        setSessao(null);
+    }, []);
+
+    // Servidor respondeu 401 em qualquer chamada -> sessão inválida/expirada
     useEffect(() => {
-        // Valida se a sessão no storage ainda é válida
-        const sessao = obterSessaoSalva();
-        if (sessao && !usuarioLogado) {
-            setUsuarioLogado(sessao);
-        }
-        setCarregando(false);
+        const aoInvalidar = () => encerrarSessao(MENSAGEM_EXPIRADA);
+        window.addEventListener(EVENTO_SESSAO_INVALIDA, aoInvalidar);
+        return () => window.removeEventListener(EVENTO_SESSAO_INVALIDA, aoInvalidar);
+    }, [encerrarSessao]);
+
+    // Encerra sozinho quando o token vence (mesmo com a aba parada)
+    useEffect(() => {
+        if (!sessao) return undefined;
+        const restante = (expiracaoDoToken(sessao.token) ?? 0) - Date.now();
+        const timer = window.setTimeout(() => encerrarSessao(MENSAGEM_EXPIRADA), Math.min(Math.max(restante, 0), 2 ** 31 - 1));
+        return () => window.clearTimeout(timer);
+    }, [sessao, encerrarSessao]);
+
+    // Confirma com o servidor, em segundo plano, que o token guardado ainda vale
+    // (não bloqueia a tela: o Render gratuito pode levar um minuto para acordar).
+    useEffect(() => {
+        if (sessao) api.get("/api/v1/users/me").catch(() => { /* 401 é tratado pelo interceptor */ });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const realizarLogin = async (email, password) => {
         try {
-            // Chamada à API real do backend Java Spring Boot (/auth/login)
-            const resposta = await api.post("/auth/login", { email, password });
-            const data = resposta.data;
-
-            // Retorno do LoginResponseDTO: { accessToken, tokenType, expiresIn, usuario }
-            const userObj = data.usuario || data.user || {};
+            const { data } = await api.post("/auth/login", { email, password });
+            const usuario = data.usuario || data.user || {};
             const token = data.accessToken || data.token;
 
-            if (!userObj || !userObj.id) {
-                throw new Error("Erro ao obter dados do usuário retornado pelo servidor.");
+            if (!usuario.id || !token) {
+                throw new Error("Resposta de login inválida do servidor.");
             }
 
-            const dadosUsuario = {
-                id: userObj.id,
-                nome: userObj.name || userObj.nome,
-                email: userObj.email,
-                token: token
-            };
-
-            sessionStorage.setItem("token_usuario", token);
-            sessionStorage.setItem("dados_usuario", JSON.stringify(dadosUsuario));
-            localStorage.setItem("token_usuario", token);
-            localStorage.setItem("dados_usuario", JSON.stringify(dadosUsuario));
-            setUsuarioLogado(dadosUsuario);
+            const dadosUsuario = { id: usuario.id, nome: usuario.name || usuario.nome, email: usuario.email };
+            salvarSessao(token, dadosUsuario);
+            setSessao({ token, usuario: dadosUsuario });
             return true;
         } catch (error) {
-            if (error.response && error.response.data) {
-                const msg = error.response.data.mensagem || error.response.data.message || "Credenciais inválidas!";
-                throw new Error(msg);
-            }
-            throw new Error(error.message || "Falha na comunicação com o servidor.");
+            throw new Error(extrairMensagem(error, "Credenciais inválidas."));
         }
     };
 
     const realizarCadastro = async (nome, email, password) => {
         try {
-            // Chamada à API real do backend Java Spring Boot (/auth/register)
             const resposta = await api.post("/auth/register", { name: nome, email, password });
             return resposta.data;
         } catch (error) {
-            if (error.response && error.response.data) {
-                const msg = error.response.data.mensagem || error.response.data.message || "Erro ao realizar cadastro.";
-                throw new Error(msg);
-            }
-            throw new Error(error.message || "Erro ao realizar cadastro de novo usuário.");
+            throw new Error(extrairMensagem(error, "Erro ao realizar cadastro."));
         }
     };
 
@@ -89,33 +79,23 @@ export const AuthProvider = ({ children }) => {
             const resposta = await api.patch("/api/v1/users/me/password", { currentPassword, newPassword });
             return resposta.data;
         } catch (error) {
-            if (error.response && error.response.data) {
-                const msg = error.response.data.mensagem || error.response.data.message || "A senha atual está incorreta.";
-                throw new Error(msg);
-            }
-            throw new Error(error.message || "Erro ao alterar a senha.");
+            throw new Error(extrairMensagem(error, "Erro ao alterar a senha."));
         }
     };
 
-    const realizarLogout = () => {
-        sessionStorage.removeItem("token_usuario");
-        sessionStorage.removeItem("dados_usuario");
-        localStorage.removeItem("token_usuario");
-        localStorage.removeItem("dados_usuario");
-        setUsuarioLogado(null);
-    };
+    const realizarLogout = () => encerrarSessao();
 
     return (
         <AuthContext.Provider
             value={{
                 usuarioLogado,
-                carregando,
-                carregandoInicial: carregando,
+                carregando: false,
+                carregandoInicial: false,
                 realizarLogin,
                 realizarCadastro,
                 alterarSenhaAtual,
                 realizarLogout,
-                estaAutenticado: !!usuarioLogado
+                estaAutenticado: !!usuarioLogado,
             }}
         >
             {children}

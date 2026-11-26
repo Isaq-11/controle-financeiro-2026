@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { Modal, ModalBody, ModalFooter } from "./modal";
 import { Button } from "./button";
@@ -12,13 +12,26 @@ export function FeedbackProvider({ children }) {
     const [toasts, setToasts] = useState([]);
     const [pedido, setPedido] = useState(null);
     const proximoId = useRef(1);
+    const painelToasts = useRef(null);
+
+    // Os avisos ficam na "camada superior" do navegador (popover), acima de qualquer diálogo aberto.
+    // Sem isso, uma notificação de outro membro ficaria escondida atrás de um modal.
+    useEffect(() => {
+        const painel = painelToasts.current;
+        if (!painel?.showPopover) return;
+        try {
+            if (painel.matches(":popover-open")) painel.hidePopover();
+            if (toasts.length) painel.showPopover();
+        } catch { /* navegador sem suporte: o painel continua visível por CSS */ }
+    }, [toasts]);
 
     const remover = useCallback((id) => setToasts((lista) => lista.filter((t) => t.id !== id)), []);
 
     const mostrar = useCallback(
-        (tone, texto, duracao = 5000) => {
+        (tone, conteudo, duracao = 5000) => {
             const id = proximoId.current++;
-            setToasts((lista) => [...lista.slice(-2), { id, tone, texto }]);
+            const { titulo, texto } = typeof conteudo === "string" ? { titulo: null, texto: conteudo } : conteudo;
+            setToasts((lista) => [...lista.slice(-3), { id, tone, titulo, texto }]);
             window.setTimeout(() => remover(id), duracao);
         },
         [remover]
@@ -28,7 +41,8 @@ export function FeedbackProvider({ children }) {
         () => ({
             success: (t, d) => mostrar("success", t, d),
             error: (t, d) => mostrar("error", t, d ?? 7000),
-            info: (t, d) => mostrar("info", t, d),
+            // info aceita texto simples ou { titulo, texto }; notificações de outros membros duram mais
+            info: (t, d) => mostrar("info", t, d ?? (typeof t === "string" ? 5000 : 9000)),
         }),
         [mostrar]
     );
@@ -48,13 +62,16 @@ export function FeedbackProvider({ children }) {
         <FeedbackContext.Provider value={{ toast, confirmar }}>
             {children}
 
-            <div className="toasts" aria-live="polite">
-                {toasts.map(({ id, tone, texto }) => {
+            <div className="toasts" popover="manual" ref={painelToasts} aria-live="polite">
+                {toasts.map(({ id, tone, titulo, texto }) => {
                     const Icone = ICONES[tone];
                     return (
                         <div key={id} className="toast" data-tone={tone}>
                             <Icone className="icon" aria-hidden="true" />
-                            <span className="toast__text">{texto}</span>
+                            <span className="toast__text">
+                                {titulo && <strong className="toast__title">{titulo}</strong>}
+                                {texto}
+                            </span>
                             <button type="button" className="toast__close" onClick={() => remover(id)} aria-label="Dispensar">
                                 <X className="icon icon--sm" />
                             </button>

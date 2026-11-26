@@ -1882,3 +1882,50 @@ a {
     width: 3rem;
     flex-shrink: 0;
 }
+/* Notificações em camada superior (popover) e avisos de conexão / atualização */
+.toasts[popover] {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  height: auto;
+  max-height: none;
+}
+
+.toasts[popover]:not(:popover-open) {
+  display: none;
+}
+
+.toast__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toast__title {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  opacity: 0.75;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.statusbar--info {
+  background: var(--info-soft);
+  color: var(--info);
+}

@@ -1,6 +1,7 @@
 package com.ifpr.backend.service;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.ifpr.backend.model.CarteiraMembro;
+import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
 import com.ifpr.backend.repository.CarteiraRepository;
 
@@ -103,10 +105,12 @@ public class SseNotificacaoService {
      */
     public void notificarMembrosCarteira(Long carteiraId, String evento, Object dados) {
         Set<Long> destinatarios = new HashSet<>();
+        final String[] nomeCarteira = { null };
 
         // 1. Garante que o dono da carteira seja sempre incluído
         try {
             carteiraRepository.findById(carteiraId).ifPresent(c -> {
+                nomeCarteira[0] = c.getNome();
                 if (c.getDono() != null && c.getDono().getId() != null) {
                     destinatarios.add(c.getDono().getId());
                 }
@@ -127,10 +131,32 @@ public class SseNotificacaoService {
             logger.warn("Erro ao buscar membros da carteira {}: {}", carteiraId, e.getMessage());
         }
 
-        // 3. Notifica todos os destinatários únicos conectados
-        for (Long usuarioId : destinatarios) {
-            notificarUsuario(usuarioId, evento, dados);
+        // 3. Todo evento de carteira informa qual carteira foi alterada (o front mostra o nome na notificação)
+        Object carga = dados;
+        if (dados instanceof Map<?, ?> original) {
+            Map<String, Object> enriquecido = new HashMap<>();
+            original.forEach((k, v) -> enriquecido.put(String.valueOf(k), v));
+            if (nomeCarteira[0] != null) {
+                enriquecido.putIfAbsent("carteiraNome", nomeCarteira[0]);
+            }
+            carga = enriquecido;
         }
+
+        // 4. Notifica todos os destinatários únicos conectados (em todas as abas de cada um)
+        for (Long usuarioId : destinatarios) {
+            notificarUsuario(usuarioId, evento, carga);
+        }
+    }
+
+    /** Nome de exibição (nome, ou e-mail se não houver nome). Nunca retorna nulo. */
+    public static String nomeDe(Usuario usuario) {
+        if (usuario == null) {
+            return "Alguém";
+        }
+        if (usuario.getName() != null && !usuario.getName().isBlank()) {
+            return usuario.getName();
+        }
+        return usuario.getEmail() != null ? usuario.getEmail() : "Alguém";
     }
 
     /**

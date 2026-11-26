@@ -22,6 +22,7 @@ import com.ifpr.backend.exception.BusinessException;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.CarteiraMembro;
 import com.ifpr.backend.model.Usuario;
+import com.ifpr.backend.service.SessaoService;
 import com.ifpr.backend.service.CarteiraService;
 import com.ifpr.backend.service.UsuarioService;
 
@@ -37,19 +38,11 @@ public class CarteiraController {
     @Autowired
     private UsuarioService usuarioService;
 
+    @Autowired
+    private SessaoService sessaoService;
+
     private Usuario extrairUsuarioDoHeader(String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new BusinessException("Usuário não autenticado.");
-        }
-        try {
-            String token = authHeader.replace("Bearer ", "").trim();
-            if (token.startsWith("token_bearer_")) {
-                String[] partes = token.split("_");
-                Long userId = Long.parseLong(partes[2]);
-                return usuarioService.findById(userId);
-            }
-        } catch (Exception e) {}
-        throw new BusinessException("Sessão inválida ou token expirado.");
+        return sessaoService.usuarioDoHeader(authHeader);
     }
 
     @GetMapping

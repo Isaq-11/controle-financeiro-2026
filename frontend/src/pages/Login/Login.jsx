@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { validarEmail, validarSenha } from "@/utils/validarForm";
 import { useAuth } from "@/services/AuthContext";
+import { consumirAviso } from "@/services/sessionStore";
 
 const Login = () => {
     const [email, setEmail] = useState("");
@@ -15,6 +16,8 @@ const Login = () => {
     const [erroEmail, setErroEmail] = useState("");
     const [erroSenha, setErroSenha] = useState("");
     const [erroGeral, setErroGeral] = useState("");
+    // Aviso deixado por uma saída forçada (ex.: sessão expirada)
+    const [aviso] = useState(consumirAviso);
     const [carregando, setCarregando] = useState(false);
 
     const navigate = useNavigate();
@@ -51,6 +54,7 @@ const Login = () => {
                 </>
             }
         >
+            {aviso && !erroGeral && <Alert tone="info">{aviso}</Alert>}
             {erroGeral && <Alert>{erroGeral}</Alert>}
 
             <form onSubmit={tentarLogar} className="stack" noValidate>

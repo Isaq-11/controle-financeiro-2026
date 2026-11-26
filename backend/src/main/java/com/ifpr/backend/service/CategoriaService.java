@@ -88,7 +88,9 @@ public class CategoriaService {
             "acao", "CATEGORIA_CRIADA",
             "categoriaId", salva.getId(),
             "nome", salva.getNome(),
-            "tipo", salva.getTipo().name()
+            "tipo", salva.getTipo().name(),
+            "autorId", usuario.getId(),
+            "autorNome", SseNotificacaoService.nomeDe(usuario)
         );
         sseNotificacaoService.notificarMembrosCarteira(carteiraId, "carteira-alterada", payload);
 
@@ -123,7 +125,9 @@ public class CategoriaService {
                 "carteiraId", dbCategoria.getCarteira().getId(),
                 "acao", "CATEGORIA_ATUALIZADA",
                 "categoriaId", salva.getId(),
-                "nome", salva.getNome()
+                "nome", salva.getNome(),
+                "autorId", usuario.getId(),
+                "autorNome", SseNotificacaoService.nomeDe(usuario)
             );
             sseNotificacaoService.notificarMembrosCarteira(dbCategoria.getCarteira().getId(), "carteira-alterada", payload);
         }
@@ -147,13 +151,17 @@ public class CategoriaService {
         }
 
         Long walletId = dbCategoria.getCarteira() != null ? dbCategoria.getCarteira().getId() : null;
+        String nomeCategoria = dbCategoria.getNome() != null ? dbCategoria.getNome() : "";
         categoriaRepository.delete(dbCategoria);
 
         if (walletId != null) {
             Map<String, Object> payload = Map.of(
                 "carteiraId", walletId,
                 "acao", "CATEGORIA_EXCLUIDA",
-                "categoriaId", id
+                "categoriaId", id,
+                "nome", nomeCategoria,
+                "autorId", usuario.getId(),
+                "autorNome", SseNotificacaoService.nomeDe(usuario)
             );
             sseNotificacaoService.notificarMembrosCarteira(walletId, "carteira-alterada", payload);
         }

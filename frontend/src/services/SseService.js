@@ -1,68 +1,144 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8081";
+
+const ESPERA_MAXIMA_MS = 30000;
+const LIMITE_SEM_SINAL_MS = 70000; // o servidor envia um "ping" a cada 25 s
 
 /**
- * Conecta ao stream de eventos em tempo real (SSE - Server-Sent Events).
- * 
- * @param {string} token - Token de autenticação do usuário.
- * @param {Object} callbacks - Funções de retorno chamadas quando eventos ocorrem.
- * @param {function} callbacks.onConectado - Chamado quando a conexão é confirmada pelo backend.
- * @param {function} callbacks.onTransacaoAlterada - Chamado quando uma transação for criada/atualizada/removida.
- * @param {function} callbacks.onCarteiraAlterada - Chamado quando membros ou dados de carteira mudarem.
- * @param {function} callbacks.onStatus - Chamado para indicar se está 'conectado' ou 'desconectado'.
- * @returns {function} Função de encerramento da conexão (cleanup).
+ * Conexão em tempo real (SSE) com o backend.
+ *
+ * Usa fetch() em vez de EventSource por dois motivos:
+ *  1. EventSource não envia o cabeçalho Authorization; a alternativa seria colocar o token na URL
+ *     (?token=...), onde ele ficaria registrado em logs e históricos. Aqui o token vai no cabeçalho.
+ *  2. EventSource desiste para sempre se o servidor responder erro (por exemplo, o Render acordando).
+ *     Aqui reconectamos sozinhos, com espera crescente.
+ *
+ * callbacks: onStatus(bool), onConectado(), onReconectado(), onTransacaoAlterada(dados),
+ *            onCarteiraAlterada(dados), onNaoAutorizado()
+ * Retorna a função que encerra a conexão.
  */
 export function conectarEventosSse(token, callbacks = {}) {
     if (!token) {
-        if (callbacks.onStatus) callbacks.onStatus(false);
-        return () => { };
+        callbacks.onStatus?.(false);
+        return () => {};
     }
 
-    const streamUrl = `${API_BASE_URL}/api/v1/stream?token=${encodeURIComponent(token)}`;
-    const eventSource = new EventSource(streamUrl);
+    let encerrado = false;
+    let tentativa = 0;
+    let jaConectou = false;
+    let controlador = null;
+    let timerReconexao = null;
+    let ultimoSinal = Date.now();
 
-    if (callbacks.onStatus) callbacks.onStatus(false); // Inicia tentando conectar
+    const despachar = (bloco) => {
+        let evento = "message";
+        const dados = [];
+        for (const linha of bloco.split("\n")) {
+            if (!linha || linha.startsWith(":")) continue; // comentário/heartbeat
+            const separador = linha.indexOf(":");
+            const campo = separador === -1 ? linha : linha.slice(0, separador);
+            const valor = separador === -1 ? "" : linha.slice(separador + 1).replace(/^ /, "");
+            if (campo === "event") evento = valor;
+            else if (campo === "data") dados.push(valor);
+        }
+        if (!dados.length) return;
+        const texto = dados.join("\n");
 
-    // 1. Confirmação nativa de abertura da conexão HTTP do EventSource
-    eventSource.onopen = () => {
-        if (callbacks.onStatus) callbacks.onStatus(true);
+        try {
+            if (evento === "transacao-alterada") callbacks.onTransacaoAlterada?.(JSON.parse(texto));
+            else if (evento === "carteira-alterada") callbacks.onCarteiraAlterada?.(JSON.parse(texto));
+            else if (evento === "conectado") callbacks.onConectado?.(texto);
+        } catch (erro) {
+            console.error(`[SSE] Evento "${evento}" inválido:`, erro);
+        }
     };
 
-    // 2. Confirmação do evento "conectado" emitido pelo backend
-    eventSource.addEventListener("conectado", (e) => {
-        if (callbacks.onStatus) callbacks.onStatus(true);
-        if (callbacks.onConectado) callbacks.onConectado(e.data);
-    });
-
-    // 2. Mudanças em transações (Criação, Edição, Exclusão)
-    eventSource.addEventListener("transacao-alterada", (e) => {
-        try {
-            const payload = JSON.parse(e.data);
-            if (callbacks.onTransacaoAlterada) callbacks.onTransacaoAlterada(payload);
-        } catch (err) {
-            console.error("Erro ao processar evento transacao-alterada:", err);
-        }
-    });
-
-    // 3. Mudanças na carteira ou membros
-    eventSource.addEventListener("carteira-alterada", (e) => {
-        try {
-            const payload = JSON.parse(e.data);
-            if (callbacks.onCarteiraAlterada) callbacks.onCarteiraAlterada(payload);
-        } catch (err) {
-            console.error("Erro ao processar evento carteira-alterada:", err);
-        }
-    });
-
-    // 4. Reconexão automática em caso de erro / queda
-    eventSource.onerror = () => {
-        if (callbacks.onStatus) callbacks.onStatus(false);
+    const agendarReconexao = () => {
+        if (encerrado) return;
+        const espera = Math.min(ESPERA_MAXIMA_MS, 1000 * 2 ** tentativa) + Math.random() * 500;
+        tentativa += 1;
+        timerReconexao = window.setTimeout(ouvir, espera);
     };
 
-    // Retorna método de encerramento para useEffect cleanup
+    async function ouvir() {
+        if (encerrado) return;
+        controlador = new AbortController();
+        ultimoSinal = Date.now();
+
+        try {
+            const resposta = await fetch(`${API_BASE_URL}/api/v1/stream`, {
+                headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+                cache: "no-store",
+                signal: controlador.signal,
+            });
+
+            if (resposta.status === 401 || resposta.status === 403) {
+                encerrado = true;
+                callbacks.onStatus?.(false);
+                callbacks.onNaoAutorizado?.();
+                return;
+            }
+            if (!resposta.ok || !resposta.body) throw new Error(`HTTP ${resposta.status}`);
+
+            tentativa = 0;
+            callbacks.onStatus?.(true);
+            if (jaConectou) callbacks.onReconectado?.(); // perdemos eventos enquanto offline: as telas recarregam
+            jaConectou = true;
+
+            const leitor = resposta.body.getReader();
+            const decodificador = new TextDecoder("utf-8");
+            let buffer = "";
+
+            for (;;) {
+                const { value, done } = await leitor.read();
+                if (done) break;
+                ultimoSinal = Date.now();
+                buffer += decodificador.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+
+                let fim;
+                while ((fim = buffer.indexOf("\n\n")) !== -1) {
+                    despachar(buffer.slice(0, fim));
+                    buffer = buffer.slice(fim + 2);
+                }
+            }
+        } catch {
+            if (encerrado) return;
+        }
+
+        callbacks.onStatus?.(false);
+        agendarReconexao();
+    }
+
+    // Conexão "meio morta" (rede trocou, aparelho dormiu): sem sinal por muito tempo, derruba e reconecta
+    const vigia = window.setInterval(() => {
+        if (!encerrado && Date.now() - ultimoSinal > LIMITE_SEM_SINAL_MS) controlador?.abort();
+    }, 15000);
+
+    // Voltou a internet ou a aba ficou visível: reconecta já, sem esperar o relógio
+    const reconectarAgora = () => {
+        if (encerrado) return;
+        if (document.visibilityState === "hidden") return;
+        if (timerReconexao) {
+            window.clearTimeout(timerReconexao);
+            timerReconexao = null;
+            tentativa = 0;
+            ouvir();
+        }
+    };
+    window.addEventListener("online", reconectarAgora);
+    document.addEventListener("visibilitychange", reconectarAgora);
+
+    callbacks.onStatus?.(false);
+    ouvir();
+
     return () => {
-        eventSource.close();
+        encerrado = true;
+        window.clearInterval(vigia);
+        window.clearTimeout(timerReconexao);
+        window.removeEventListener("online", reconectarAgora);
+        document.removeEventListener("visibilitychange", reconectarAgora);
+        controlador?.abort();
+        callbacks.onStatus?.(false);
     };
 }
 
 export default conectarEventosSse;
-

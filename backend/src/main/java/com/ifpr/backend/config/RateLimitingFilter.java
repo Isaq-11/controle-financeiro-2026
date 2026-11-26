@@ -79,6 +79,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         return path.endsWith("/auth/login") ||
                path.endsWith("/auth/register") ||
                path.endsWith("/auth/forgot-password") ||
+               path.endsWith("/auth/reset-password") ||
                path.contains("/redefinir-senha");
     }
 

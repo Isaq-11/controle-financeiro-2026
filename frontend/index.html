@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Controle Financeiro Pessoal & Compartilhado</title>
 
@@ -11,25 +12,20 @@
   <meta name="description"
     content="Gestão inteligente de finanças pessoais, carteiras compartilhadas em tempo real e relatórios com IA." />
   <meta name="theme-color" content="#f3f5f2" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="color-scheme" content="light dark" />
-  <script>
-    // Aplica o tema salvo antes da primeira pintura (evita piscar claro/escuro).
-    try {
-      var t = localStorage.getItem("tema");
-      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
-    } catch (e) { }
-  </script>
+  <script src="/theme-init.js"></script>
   <link rel="manifest" href="/manifest.webmanifest" />
 
   <!-- Apple iOS Safari PWA Support -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Finanças" />
-  <link rel="apple-touch-icon" href="/icons/pwa-192x192.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
 
   <!-- Microsoft Tiles Support -->
   <meta name="msapplication-TileColor" content="#121c17" />
-  <meta name="msapplication-TileImage" content="/icons/pwa-192x192.svg" />
+  <meta name="msapplication-TileImage" content="/icons/icon-192.png" />
 </head>
 
 <body>
