@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Plus, Wallet, Receipt } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import CarteiraService from "@/services/CarteiraService";
 import TransacaoService from "@/services/TransacaoService";
 import CategoriaService from "@/services/CategoriaService";
 import { useAuth } from "@/services/AuthContext";
-import { conectarEventosSse } from "@/services/SseService";
 import AiInsightsCard from "@/components/AiInsightsCard";
 import WalletSwitcher from "@/components/WalletSwitcher";
 import LiveIndicator from "@/components/LiveIndicator";
@@ -173,7 +172,7 @@ const Dashboard = () => {
     const [resumo, setResumo] = useState({ saldoAtual: 0, totalReceitas: 0, totalDespesas: 0 });
     const [grafico, setGrafico] = useState([]);
     const [lancamentos, setLancamentos] = useState([]);
-    const [conectadoSse, setConectadoSse] = useState(false);
+    const { conectadoSse } = useOutletContext() || {};
 
     // Filtro inicial padrão: quinzenal
     const [filtroPeriodo, setFiltroPeriodo] = useState("quinzenal");
@@ -193,36 +192,36 @@ const Dashboard = () => {
 
     useEffect(() => {
         carregarDados();
+    }, [usuarioLogado?.id]);
 
-        const token = usuarioLogado?.token || localStorage.getItem("token_usuario");
-        const encerrarSse = conectarEventosSse(token, {
-            onStatus: setConectadoSse,
-            onTransacaoAlterada: (dados) => {
-                const atual = carteiraSelecionadaRef.current;
-                const ehMesmaCarteira = atual && Number(dados.carteiraId) === Number(atual.id);
+    // Ouve eventos do stream SSE mantido globalmente no AppLayout
+    useEffect(() => {
+        const handlerTransacao = (e) => {
+            const dados = e.detail;
+            const atual = carteiraSelecionadaRef.current;
+            // Se a carteira alterada for a que está ativa na tela, atualiza dados na hora
+            if (atual && Number(dados.carteiraId) === Number(atual.id)) {
+                carregarDadosCarteira(atual.id, filtroPeriodoRef.current);
+            }
+        };
 
-                // Se o usuário está observando a carteira que foi alterada, atualiza imediatamente em tempo real
-                if (ehMesmaCarteira) {
-                    carregarDadosCarteira(atual.id, filtroPeriodoRef.current);
-                }
+        // Atualização em segundo plano: não troca a tela por "Carregando" (isso fechava modais abertos
+        // e apagava o que a pessoa estava digitando quando outro membro alterava a carteira)
+        const handlerCarteira = () => {
+            carregarDados(carteiraSelecionadaRef.current?.id, true);
+        };
 
-                // Notificação exibida independentemente de qual carteira o membro está vendo
-                const acao = dados.acao === "CRIADA" ? "adicionado" : dados.acao === "ATUALIZADA" ? "atualizado" : "removido";
-                const autor = dados.autorNome ? ` por ${dados.autorNome}` : "";
-                const prefixoCarteira = !ehMesmaCarteira && dados.carteiraNome ? `[${dados.carteiraNome}] ` : "";
-                toast.info(`${prefixoCarteira}Lançamento ${acao}${autor}: ${dados.descricao || "sem descrição"}`);
-            },
-            onCarteiraAlterada: () => {
-                carregarDados(carteiraSelecionadaRef.current?.id);
-                toast.info("Carteira atualizada em tempo real.");
-            },
-        });
-        return () => encerrarSse();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [usuarioLogado?.token]);
+        window.addEventListener("app:transacao-alterada", handlerTransacao);
+        window.addEventListener("app:carteira-alterada", handlerCarteira);
 
-    const carregarDados = async (manterCarteiraId = null) => {
-        setCarregando(true);
+        return () => {
+            window.removeEventListener("app:transacao-alterada", handlerTransacao);
+            window.removeEventListener("app:carteira-alterada", handlerCarteira);
+        };
+    }, []);
+
+    const carregarDados = async (manterCarteiraId = null, silencioso = false) => {
+        if (!silencioso) setCarregando(true);
         setErroGeral("");
         try {
             const [respCarteiras, respCats] = await Promise.all([

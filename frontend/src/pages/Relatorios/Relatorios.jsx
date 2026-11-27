@@ -235,23 +235,49 @@ const Relatorios = () => {
             </div>
 
             <Card className="no-print">
-                <div className="cluster cluster--between">
-                    <WalletSwitcher
-                        carteiras={carteiras}
-                        valor={carteiraSelecionada?.id}
-                        onChange={(id) => setCarteiraSelecionada(carteiras.find((c) => c.id === id))}
-                        usuarioId={usuarioLogado?.id}
-                    />
-                    <div className="cluster">
-                        <Segmented label="Período" options={PERIODOS} value={preset} onChange={aplicarPreset} />
+                <div className="reports-toolbar">
+                    <div className="reports-toolbar__wallet">
+                        <WalletSwitcher
+                            carteiras={carteiras}
+                            valor={carteiraSelecionada?.id}
+                            onChange={(id) => setCarteiraSelecionada(carteiras.find((c) => c.id === id))}
+                            usuarioId={usuarioLogado?.id}
+                            className="reports-wallet-switcher"
+                        />
+                    </div>
+
+                    <div className="reports-toolbar__controls">
+                        {/* No computador/tablet: seleção rápida por abas (Segmented) */}
+                        <div className="reports-period-segmented">
+                            <Segmented label="Período" options={PERIODOS} value={preset} onChange={aplicarPreset} />
+                        </div>
+
+                        {/* No celular: dropdown compacto para evitar que os botões estourem a tela */}
+                        <div className="reports-period-dropdown select-wrap">
+                            <select
+                                className="select select--sm"
+                                aria-label="Escolher período do relatório"
+                                value={preset}
+                                onChange={(e) => aplicarPreset(e.target.value)}
+                            >
+                                {PERIODOS.map((p) => (
+                                    <option key={p.value} value={p.value}>
+                                        {p.label}
+                                    </option>
+                                ))}
+                                {preset === "CUSTOM" && <option value="CUSTOM">Personalizado</option>}
+                            </select>
+                        </div>
+
                         <Button
                             variant="secondary"
                             size="sm"
                             aria-expanded={filtrosAbertos}
                             onClick={() => setFiltrosAbertos((v) => !v)}
+                            className="reports-filter-btn"
                         >
                             <SlidersHorizontal className="icon icon--sm" aria-hidden="true" />
-                            Filtros{filtrosAtivos > 0 && ` (${filtrosAtivos})`}
+                            <span>Filtros{filtrosAtivos > 0 && ` (${filtrosAtivos})`}</span>
                         </Button>
                     </div>
                 </div>
@@ -412,7 +438,7 @@ const Relatorios = () => {
                             title="Extrato"
                             subtitle={`${relatorio?.periodoDescricao || ""} · ${transacoes.length} lançamentos`}
                             actions={
-                                <div className="input-wrap no-print" style={{ minWidth: "min(100%, 14rem)" }}>
+                                <div className="input-wrap no-print reports-search-wrap">
                                     <Search className="icon icon--sm input-wrap__icon" aria-hidden="true" />
                                     <input
                                         className="input input--sm input--with-icon"

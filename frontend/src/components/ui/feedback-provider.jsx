@@ -31,7 +31,7 @@ export function FeedbackProvider({ children }) {
         (tone, conteudo, duracao = 5000) => {
             const id = proximoId.current++;
             const { titulo, texto } = typeof conteudo === "string" ? { titulo: null, texto: conteudo } : conteudo;
-            setToasts((lista) => [...lista.slice(-3), { id, tone, titulo, texto }]);
+            setToasts((lista) => [...lista.slice(-2), { id, tone, titulo, texto }]);
             window.setTimeout(() => remover(id), duracao);
         },
         [remover]
@@ -70,7 +70,7 @@ export function FeedbackProvider({ children }) {
                             <Icone className="icon" aria-hidden="true" />
                             <span className="toast__text">
                                 {titulo && <strong className="toast__title">{titulo}</strong>}
-                                {texto}
+                                <span className="toast__body">{texto}</span>
                             </span>
                             <button type="button" className="toast__close" onClick={() => remover(id)} aria-label="Dispensar">
                                 <X className="icon icon--sm" />

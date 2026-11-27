@@ -21,9 +21,9 @@ export default function TransactionLedger({ itens, usuarioId, onEditar, onExclui
                     return (
                         <li key={t.id} className="ledger__row">
                             <span className="ledger__dot" style={t.categoria?.cor ? { background: t.categoria.cor } : undefined} aria-hidden="true" />
-                            <div style={{ minWidth: 0 }}>
-                                <p className="ledger__title truncate">{t.descricao}</p>
-                                <p className="ledger__meta truncate">
+                            <div className="ledger__main">
+                                <p className="ledger__title">{t.descricao}</p>
+                                <p className="ledger__meta">
                                     {meta.join(" · ")}
                                     {editouOutro && ` · editado por ${editor}`}
                                 </p>

@@ -286,13 +286,15 @@ a {
 
 .split {
     display: grid;
+    /* minmax(0, 1fr): sem isso a coluna cresce até caber o texto mais longo (nome de carteira) e estoura a tela */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
     align-items: start;
 }
 
 @media (min-width: 62rem) {
     .split {
-        grid-template-columns: minmax(16rem, 1fr) 2fr;
+        grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
     }
 }
 
@@ -348,12 +350,16 @@ a {
 
 .shell__main {
     padding: var(--s-5) var(--s-4) calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-6));
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
 }
 
 .page {
     width: 100%;
     max-width: 64rem;
     margin-inline: auto;
+    min-width: 0;
 }
 
 .tabbar {
@@ -799,6 +805,14 @@ a {
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
     padding: var(--s-5);
+    min-width: 0;
+    max-width: 100%;
+}
+
+@media (max-width: 40rem) {
+    .card {
+        padding: var(--s-4);
+    }
 }
 
 .card--flush {
@@ -1460,8 +1474,10 @@ a {
     gap: var(--s-3);
     padding: var(--s-3) var(--s-4);
     border-radius: var(--r-md);
-    background: var(--ink);
-    color: var(--on-ink);
+    /* mesma superfície dos cards nos dois temas (antes era um bloco branco no tema escuro) */
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
     font-size: 0.9375rem;
     box-shadow: var(--shadow-pop);
     pointer-events: auto;
@@ -1548,6 +1564,9 @@ a {
 .chart {
     width: 100%;
     height: 15rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
 }
 
 .chart-tip {
@@ -1707,6 +1726,115 @@ a {
     padding-top: var(--s-4);
     margin-top: var(--s-4);
     border-top: 1px solid var(--line);
+}
+
+/* Barra de ferramentas responsiva em Relatórios */
+.reports-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    width: 100%;
+    min-width: 0;
+}
+
+.reports-toolbar__wallet {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.reports-toolbar__controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    min-width: 0;
+}
+
+.reports-period-segmented {
+    display: inline-flex;
+    max-width: 100%;
+}
+
+.reports-period-dropdown {
+    display: none;
+}
+
+.reports-search-wrap {
+    min-width: min(100%, 14rem);
+}
+
+@media (max-width: 44rem) {
+    .reports-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--s-3);
+    }
+
+    .reports-toolbar__wallet {
+        width: 100%;
+    }
+
+    .reports-toolbar__wallet .select-wrap,
+    .reports-wallet-switcher,
+    .reports-toolbar__wallet select {
+        width: 100%;
+    }
+
+    .reports-toolbar__controls {
+        display: flex;
+        width: 100%;
+        gap: var(--s-2);
+        align-items: center;
+    }
+
+    /* Esconde o Segmented largo no celular para evitar scroll lateral */
+    .reports-period-segmented {
+        display: none !important;
+    }
+
+    /* Exibe o dropdown elegante no celular */
+    .reports-period-dropdown {
+        display: flex !important;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .reports-period-dropdown select {
+        width: 100%;
+    }
+
+    .reports-filter-btn {
+        flex-shrink: 0;
+    }
+
+    .page-header__actions {
+        width: 100%;
+    }
+
+    .page-header__actions .btn {
+        flex: 1 1 auto;
+    }
+
+    .reports-search-wrap,
+    .card__header .reports-search-wrap {
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 32rem) {
+    .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--s-3) var(--s-2);
+    }
+
+    .stat__value {
+        font-size: 1.125rem;
+    }
 }
 
 /* 6. TELAS DE ACESSO ---------------------------------------------------- */
@@ -1883,8 +2011,12 @@ a {
     flex-shrink: 0;
 }
 /* Notificações em camada superior (popover) e avisos de conexão / atualização */
+/* O painel é um popover (camada superior, acima de modais). O navegador aplica a ele "inset: 0; margin: auto",
+   então a posição é definida AQUI, com a mesma especificidade, senão ele cai no canto superior esquerdo.
+   inset = topo direita base esquerda */
 .toasts[popover] {
-  inset: auto;
+  inset: auto auto calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-3)) 50%;
+  transform: translateX(-50%);
   margin: 0;
   padding: 0;
   border: 0;
@@ -1893,6 +2025,13 @@ a {
   overflow: visible;
   height: auto;
   max-height: none;
+}
+
+@media (min-width: 56.25rem) {
+  .toasts[popover] {
+    inset: auto var(--s-5) var(--s-5) auto;
+    transform: none;
+  }
 }
 
 .toasts[popover]:not(:popover-open) {
@@ -1928,4 +2067,192 @@ a {
 .statusbar--info {
   background: var(--info-soft);
   color: var(--info);
+}
+
+/* ==========================================================================
+   Revisão de responsividade
+   ========================================================================== */
+
+/* Filhos de grid/flex podem encolher abaixo do tamanho do conteúdo.
+   É isso que impede um nome longo de empurrar a tela para o lado. */
+.split > *,
+.pick-list,
+.pick,
+.cat,
+.member,
+.member__who,
+.ledger__row > *,
+.members__email {
+    min-width: 0;
+}
+
+.pick {
+    max-width: 100%;
+}
+
+/* Botões só de ícone nunca encolhem (em 280px o "X" do modal ficava com 37px) */
+.btn--icon {
+    flex-shrink: 0;
+}
+
+.pick__text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pick .badge {
+    flex-shrink: 0;
+}
+
+.members__email {
+    flex: 1 1 14rem;
+}
+
+/* Lançamentos: descrição quebra em até 2 linhas (antes virava "Supermercad…") */
+.ledger__main {
+    min-width: 0;
+}
+
+.ledger__title {
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+.ledger__meta {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 36rem) {
+    /* Valor e ações ficam à direita, descrição e detalhes à esquerda: linha compacta, sem terceira linha */
+    .ledger__row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "dot main amount"
+            "dot main actions";
+        align-items: start;
+        row-gap: 0;
+        padding: var(--s-3) var(--s-4);
+    }
+
+    .ledger__dot {
+        grid-area: dot;
+        margin-top: 0.45rem;
+    }
+
+    .ledger__main {
+        grid-area: main;
+    }
+
+    .ledger__amount {
+        grid-area: amount;
+    }
+
+    .ledger__actions {
+        grid-area: actions;
+        justify-self: end;
+        margin: 0;
+    }
+}
+
+/* Celular: alvos de toque confortáveis (mínimo ~44px) */
+@media (pointer: coarse) {
+    .select--sm,
+    .input--sm {
+        min-height: 2.75rem;
+    }
+
+    .input-wrap__action {
+        width: 2.75rem;
+        height: 2.75rem;
+        right: 0;
+    }
+
+    .input-wrap .input--with-action {
+        padding-right: 3rem;
+    }
+
+    .swatch {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .menu__trigger {
+        min-width: 2.75rem;
+        justify-content: center;
+    }
+
+    .brand {
+        min-height: 2.75rem;
+    }
+
+    .nav__link,
+    .menu__item {
+        min-height: 2.75rem;
+    }
+
+    /* Links no meio de frases: aumenta só a área de toque, sem mexer no layout */
+    .link,
+    .auth__foot a {
+        position: relative;
+    }
+
+    .link::after,
+    .auth__foot a::after {
+        content: "";
+        position: absolute;
+        inset: -0.75rem -0.5rem;
+    }
+}
+
+/* Telas muito estreitas (ex.: 320px): código de verificação mais compacto */
+@media (max-width: 22rem) {
+    .otp {
+        gap: var(--s-1);
+    }
+}
+
+/* Aparelhos de ~280px (ex.: Galaxy Fold fechado): 2 linhas de 3 dígitos, caixas bem tocáveis */
+@media (max-width: 18.5rem) {
+    .otp {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--s-2);
+    }
+}
+
+/* Celular deitado: pouca altura, então barra superior rola junto e a inferior fica mais baixa */
+@media (max-height: 30rem) and (orientation: landscape) and (max-width: 56.24rem) {
+    :root {
+        --tabbar-h: 3rem;
+    }
+
+    .topbar {
+        position: static;
+    }
+
+    .tabbar__link {
+        flex-direction: row;
+        gap: 0.4rem;
+        font-size: 0.75rem;
+    }
+}
+
+/* Avisos: no máximo 3 por vez; texto limitado a 3 linhas e mais compacto no celular */
+.toast__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 56.24rem) {
+  .toast {
+    padding: var(--s-2) var(--s-3);
+    font-size: 0.875rem;
+  }
 }

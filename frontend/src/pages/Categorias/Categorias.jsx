@@ -3,7 +3,6 @@ import { Lock, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import CarteiraService from "@/services/CarteiraService";
 import CategoriaService from "@/services/CategoriaService";
 import { useAuth } from "@/services/AuthContext";
-import { conectarEventosSse } from "@/services/SseService";
 import WalletSwitcher from "@/components/WalletSwitcher";
 import CategoryIcon from "@/components/CategoryIcon";
 import CategoryFormModal from "@/components/CategoryFormModal";
@@ -74,16 +73,18 @@ const Categorias = () => {
 
     useEffect(() => {
         carregarCarteiras();
-        const token = usuarioLogado?.token || sessionStorage.getItem("token_usuario") || localStorage.getItem("token_usuario");
-        const encerrar = conectarEventosSse(token, {
-            onCarteiraAlterada: (dados) => {
-                const atual = selecionadaRef.current;
-                if (atual && Number(dados.carteiraId) === Number(atual.id)) carregarCategorias(atual.id);
-            },
-        });
-        return () => encerrar();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [usuarioLogado?.token]);
+
+        const handler = (e) => {
+            const dados = e.detail;
+            const atual = selecionadaRef.current;
+            if (atual && (!dados?.carteiraId || Number(dados.carteiraId) === Number(atual.id))) {
+                carregarCategorias(atual.id);
+            }
+        };
+
+        window.addEventListener("app:carteira-alterada", handler);
+        return () => window.removeEventListener("app:carteira-alterada", handler);
+    }, [usuarioLogado?.id]);
 
     const trocarCarteira = async (id) => {
         const alvo = carteiras.find((c) => c.id === id);

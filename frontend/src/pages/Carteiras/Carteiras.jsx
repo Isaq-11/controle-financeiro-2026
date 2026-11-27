@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { Pencil, Plus, Wallet } from "lucide-react";
 import CarteiraService from "@/services/CarteiraService";
 import { useAuth } from "@/services/AuthContext";
-import { conectarEventosSse } from "@/services/SseService";
 import { useWalletMembers } from "@/hooks/useWalletMembers";
 import WalletFormModal from "@/components/WalletFormModal";
 import MembersPanel from "@/components/MembersPanel";
@@ -55,16 +54,15 @@ const Carteiras = () => {
 
     useEffect(() => {
         carregarCarteiras();
-        const token = usuarioLogado?.token || localStorage.getItem("token_usuario");
-        const encerrar = conectarEventosSse(token, {
-            onCarteiraAlterada: () => {
-                carregarCarteiras();
-                recarregarMembros.current?.();
-            },
-        });
-        return () => encerrar();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [usuarioLogado?.token]);
+
+        const handler = () => {
+            carregarCarteiras();
+            recarregarMembros.current?.();
+        };
+
+        window.addEventListener("app:carteira-alterada", handler);
+        return () => window.removeEventListener("app:carteira-alterada", handler);
+    }, [usuarioLogado?.id]);
 
     const salvarCarteira = async ({ nome, descricao }) => {
         const editando = modal?.carteira;
@@ -117,7 +115,7 @@ const Carteiras = () => {
                                 aria-pressed={carteiraAtiva?.id === c.id}
                                 onClick={() => setCarteiraAtiva(c)}
                             >
-                                <span style={{ minWidth: 0 }}>
+                                <span className="pick__text">
                                     <span className="pick__name truncate" style={{ display: "block" }}>{c.nome}</span>
                                     <span className="muted small truncate" style={{ display: "block" }}>
                                         {c.descricao || "Sem descrição"}
