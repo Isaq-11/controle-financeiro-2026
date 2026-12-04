@@ -6,10 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import java.math.BigDecimal;
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,12 +25,9 @@ import com.ifpr.backend.exception.BusinessException;
 import com.ifpr.backend.exception.NaoAutenticadoException;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.Categoria;
-import com.ifpr.backend.model.TipoTransacao;
 import com.ifpr.backend.model.Transacao;
 import com.ifpr.backend.model.Usuario;
-import com.ifpr.backend.repository.CategoriaRepository;
 import com.ifpr.backend.repository.TokenRedefinicaoSenhaRepository;
-import com.ifpr.backend.repository.TransacaoRepository;
 import com.ifpr.backend.repository.UsuarioRepository;
 import com.ifpr.backend.service.AuthService;
 import com.ifpr.backend.service.CarteiraService;
@@ -58,12 +54,6 @@ class AuthServiceTest {
     private CarteiraService carteiraService;
 
     @Mock
-    private CategoriaRepository categoriaRepository;
-
-    @Mock
-    private TransacaoRepository transacaoRepository;
-
-    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
@@ -84,7 +74,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Deve cadastrar novo usuário com senha criptografada em BCrypt e carteira inicial")
+    @DisplayName("Deve cadastrar novo usuário com BCrypt e carteira inicial vazia (sem saldo inicial)")
     void deveCadastrarUsuarioComSucesso() {
         Usuario novoUsuario = new Usuario();
         novoUsuario.setName("Carlos Silva");
@@ -100,13 +90,6 @@ class AuthServiceTest {
         carteiraMock.setNome("Carteira de Carlos Silva");
         when(carteiraService.criarCarteira(any(Carteira.class), eq(usuarioMock))).thenReturn(carteiraMock);
 
-        Categoria categoriaSalario = new Categoria();
-        categoriaSalario.setId(5L);
-        categoriaSalario.setNome("Salário");
-        categoriaSalario.setTipo(TipoTransacao.RECEITA);
-        when(categoriaRepository.findByUsuarioIdAndTipo(1L, TipoTransacao.RECEITA))
-                .thenReturn(List.of(categoriaSalario));
-
         Usuario resultado = authService.cadastrar(novoUsuario);
 
         assertNotNull(resultado);
@@ -114,7 +97,8 @@ class AuthServiceTest {
         verify(passwordEncoder).encode("senha123");
         verify(categoriaService).criarCategoriasPadrao(usuarioMock);
         verify(carteiraService).criarCarteira(any(Carteira.class), eq(usuarioMock));
-        verify(transacaoRepository).save(any(Transacao.class));
+        // A conta nova só ganha categorias e a carteira vazia: nenhum lançamento (saldo inicial R$ 0,00)
+        verifyNoMoreInteractions(categoriaService, carteiraService);
     }
 
     @Test

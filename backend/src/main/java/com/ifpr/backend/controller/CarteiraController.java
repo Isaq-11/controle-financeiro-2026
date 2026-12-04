@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ifpr.backend.dto.AdicionarMembroDTO;
+import com.ifpr.backend.dto.AlterarPapelMembroDTO;
 import com.ifpr.backend.exception.BusinessException;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.CarteiraMembro;
@@ -117,7 +118,7 @@ public class CarteiraController {
     public ResponseEntity<CarteiraMembro> alterarPapelMembro(
             @PathVariable("id") Long id,
             @PathVariable("userId") Long targetUserId,
-            @RequestBody @Valid AdicionarMembroDTO dto,
+            @RequestBody @Valid AlterarPapelMembroDTO dto,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
 
         Usuario usuario = extrairUsuarioDoHeader(authHeader);

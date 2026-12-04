@@ -12,7 +12,10 @@ public class ResumoFinanceiroDTO {
 
     private BigDecimal totalIncome = BigDecimal.ZERO;
     private BigDecimal totalExpense = BigDecimal.ZERO;
+    // Saldo TOTAL da carteira (todas as receitas menos todas as despesas), independente do período escolhido
     private BigDecimal balance = BigDecimal.ZERO;
+    // Saldo apenas do período filtrado (receitas - despesas do intervalo)
+    private BigDecimal periodBalance = BigDecimal.ZERO;
     private long transactionCount = 0;
     private List<CategoriaResumoDTO> byCategory;
     private List<MesResumoDTO> byMonth;
@@ -41,6 +44,14 @@ public class ResumoFinanceiroDTO {
 
     public void setTotalExpense(BigDecimal totalExpense) {
         this.totalExpense = totalExpense;
+    }
+
+    public BigDecimal getPeriodBalance() {
+        return periodBalance;
+    }
+
+    public void setPeriodBalance(BigDecimal periodBalance) {
+        this.periodBalance = periodBalance;
     }
 
     public BigDecimal getBalance() {

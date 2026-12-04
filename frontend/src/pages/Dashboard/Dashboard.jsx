@@ -169,7 +169,7 @@ const Dashboard = () => {
     const [carteiras, setCarteiras] = useState([]);
     const [carteiraSelecionada, setCarteiraSelecionada] = useState(null);
     const [categorias, setCategorias] = useState([]);
-    const [resumo, setResumo] = useState({ saldoAtual: 0, totalReceitas: 0, totalDespesas: 0 });
+    const [resumo, setResumo] = useState({ saldoAtual: 0, totalReceitas: 0, totalDespesas: 0, saldoPeriodo: 0 });
     const [grafico, setGrafico] = useState([]);
     const [lancamentos, setLancamentos] = useState([]);
     const { conectadoSse } = useOutletContext() || {};
@@ -241,7 +241,7 @@ const Dashboard = () => {
                 setCarteiraSelecionada(null);
                 setLancamentos([]);
                 setGrafico([]);
-                setResumo({ saldoAtual: 0, totalReceitas: 0, totalDespesas: 0 });
+                setResumo({ saldoAtual: 0, totalReceitas: 0, totalDespesas: 0, saldoPeriodo: 0 });
             }
         } catch (error) {
             console.error("Erro ao carregar carteiras:", error);
@@ -268,10 +268,13 @@ const Dashboard = () => {
             setLancamentos(listaTransacoes);
 
             if (resumoApi) {
+                const totalReceitas = Number(resumoApi.totalIncome ?? resumoApi.totalReceitas ?? 0);
+                const totalDespesas = Number(resumoApi.totalExpense ?? resumoApi.totalDespesas ?? 0);
                 setResumo({
-                    saldoAtual: resumoApi.balance ?? resumoApi.saldoAtual ?? 0,
-                    totalReceitas: resumoApi.totalIncome ?? resumoApi.totalReceitas ?? 0,
-                    totalDespesas: resumoApi.totalExpense ?? resumoApi.totalDespesas ?? 0,
+                    saldoAtual: Number(resumoApi.balance ?? resumoApi.saldoAtual ?? 0),
+                    totalReceitas,
+                    totalDespesas,
+                    saldoPeriodo: Number(resumoApi.periodBalance ?? (totalReceitas - totalDespesas)),
                 });
             }
 
@@ -401,7 +404,13 @@ const Dashboard = () => {
             </PageHeader>
 
             <Card>
-                <BalanceHero saldo={resumo.saldoAtual} receitas={resumo.totalReceitas} despesas={resumo.totalDespesas} />
+                <BalanceHero
+                    saldo={resumo.saldoAtual}
+                    receitas={resumo.totalReceitas}
+                    despesas={resumo.totalDespesas}
+                    saldoPeriodo={resumo.saldoPeriodo}
+                    periodo={infoPeriodo.rotulo}
+                />
             </Card>
 
             <Card>

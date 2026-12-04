@@ -1,5 +1,6 @@
 package com.ifpr.backend.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -52,6 +53,13 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
             @Param("memberId") Long memberId,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
+
+    // Soma de TODOS os lançamentos de um tipo na carteira, sem filtro de data (base do saldo total)
+    @Query("SELECT COALESCE(SUM(t.valor), 0) FROM Transacao t " +
+           "WHERE t.carteira.id = :carteiraId AND t.tipo = :tipo")
+    BigDecimal somarValorPorTipo(
+            @Param("carteiraId") Long carteiraId,
+            @Param("tipo") TipoTransacao tipo);
 
     // Verificar se existe alguma transação vinculada a uma determinada categoria
     boolean existsByCategoriaId(Long categoriaId);

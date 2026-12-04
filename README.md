@@ -1,25 +1,24 @@
 # Controle Financeiro Pessoal & Compartilhado
 
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0.6-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](<https://img.shields.io/badge/Spring%20Boot-4.0.6-brightgreen.svg>)](https://spring.io/projects/spring-boot)
 [![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vite.dev/)
-[![OpenAPI](https://img.shields.io/badge/Swagger-OpenAPI%203-green.svg)](#11-documentação-da-api-swagger--openapi)
-[![PWA](https://img.shields.io/badge/PWA-instalável%20e%20offline-purple.svg)](#9-pwa)
-[![IA](https://img.shields.io/badge/IA-Google%20Gemini-orange.svg)](#10-integração-com-ia-google-gemini)
+[![OpenAPI](<https://img.shields.io/badge/Swagger-OpenAPI%203-green.svg>)](#11-documentação-da-api-swagger--openapi)
+[![PWA](<https://img.shields.io/badge/PWA-instalável%20e%20offline-purple.svg>)](#9-pwa)
+[![IA](<https://img.shields.io/badge/IA-Google%20Gemini-orange.svg>)](#10-integração-com-ia-google-gemini)
 
 Aplicação web para controlar receitas e despesas pessoais e **compartilhar carteiras** com outras pessoas.
 Quando alguém lança uma transação numa carteira compartilhada, os demais membros são avisados na hora,
-em qualquer tela do sistema. O sistema também gera relatórios, exporta CSV/PDF e pede a uma IA
-um diagnóstico da saúde financeira da carteira.
+em qualquer tela do sistema. O sistema também gera relatórios, exporta CSV/PDF e pede a uma IA um diagnóstico da saúde financeira da carteira.
 
 ## Links da versão publicada
 
-| O quê | Endereço |
-| :-- | :-- |
-| **Aplicação (frontend, Vercel)** | https://controle-financeiro-2026-frontend.vercel.app |
-| **API (backend, Render)** | `https://controle-financeiro-2026-backend.onrender.com` |
-| **Swagger UI** | `https://controle-financeiro-2026-backend.onrender.com/swagger-ui/index.html` |
-| **Banco de dados** | TiDB Cloud (MySQL compatível), região `sa-east-1` |
+| O quê                                   | Endereço                                                                       |
+| :--------------------------------------- | :------------------------------------------------------------------------------ |
+| **Aplicação (frontend, Vercel)** | https://controle-financeiro-2026-frontend.vercel.app                            |
+| **API (backend, Render)**          | `https://controle-financeiro-2026-backend.onrender.com`                       |
+| **Swagger UI**                     | `https://controle-financeiro-2026-backend.onrender.com/swagger-ui/index.html` |
+| **Banco de dados**                 | TiDB Cloud (MySQL compatível), região `sa-east-1`                           |
 
 > **Atenção (plano gratuito do Render):** o serviço "dorme" depois de alguns minutos sem uso. A primeira
 > requisição depois disso pode levar cerca de um minuto para responder. Abra o link da API ou o Swagger
@@ -27,9 +26,11 @@ um diagnóstico da saúde financeira da carteira.
 
 **Usuário de demonstração** (criado automaticamente pelo `DataInitializer` quando o banco está vazio):
 
-| E-mail | Senha |
-| :-- | :-- |
+| E-mail                | Senha           |
+| :-------------------- | :-------------- |
 | `usuario@teste.com` | `123456User!` |
+
+> O lançamento inicial de R$ 2.500,00 existe **somente nesse usuário de demonstração**. Contas criadas pelo cadastro nascem com a carteira vazia (saldo R$ 0,00).
 
 ---
 
@@ -80,14 +81,14 @@ um diagnóstico da saúde financeira da carteira.
 
 **Stack**
 
-| Camada | Tecnologias |
-| :-- | :-- |
-| Frontend | React 19, React Router 7, Vite 8, Axios, Recharts, Lucide, **CSS próprio** (design system em `frontend/src/styles/app.css`, tema claro/escuro) |
-| Backend | Spring Boot 4.0.6, Java 17, Spring Data JPA/Hibernate, Bean Validation, Spring Mail, SpringDoc OpenAPI |
-| Banco | TiDB Cloud em produção; MySQL 8 em desenvolvimento local; H2 em memória nos testes |
-| Tempo real | Server-Sent Events (SSE) |
-| IA | Google Gemini (plano gratuito) |
-| Deploy | Vercel (front), Render (back, via `backend/Dockerfile`), TiDB Cloud (banco) |
+| Camada     | Tecnologias                                                                                                                                             |
+| :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend   | React 19, React Router 7, Vite 8, Axios, Recharts, Lucide, **CSS próprio** (design system em `frontend/src/styles/app.css`, tema claro/escuro) |
+| Backend    | Spring Boot 4.0.6, Java 17, Spring Data JPA/Hibernate, Bean Validation, Spring Mail, SpringDoc OpenAPI                                                  |
+| Banco      | TiDB Cloud em produção; MySQL 8 em desenvolvimento local; H2 em memória nos testes                                                                   |
+| Tempo real | Server-Sent Events (SSE)                                                                                                                                |
+| IA         | Google Gemini (plano gratuito)                                                                                                                          |
+| Deploy     | Vercel (front), Render (back, via `backend/Dockerfile`), TiDB Cloud (banco)                                                                           |
 
 **Estrutura do repositório**
 
@@ -114,17 +115,17 @@ docker-compose.yml            ambiente local completo (MySQL + back + front)
 
 ## 2. Requisitos da atividade e onde estão atendidos
 
-| Item | O que foi feito | Onde |
-| :-- | :-- | :-- |
-| 1.1 Integração completa | Front e back integrados, sem dados mockados; autenticação, carteiras, transações e compartilhamento persistidos no banco | `frontend/src/services/*`, `backend/.../controller` |
-| 1.2 Tempo real | **SSE** global: avisa os outros membros de qualquer alteração em carteira compartilhada, em qualquer tela | [Seção 8](#8-tempo-real-sse-e-notificações) |
-| 1.3 Relatórios | Resumo do período, gráficos por categoria e por mês, extrato, exportação **CSV** e **PDF** (impressão) | `frontend/src/pages/Relatorios` |
-| 1.4 IA | Diagnóstico financeiro com nota de 0–100, pontos fortes/riscos e recomendações | [Seção 10](#10-integração-com-ia-google-gemini) |
-| 1.5 PWA | Instalável, funciona offline (casca do app), avisa nova versão | [Seção 9](#9-pwa) |
-| 1.6 Segurança | JWT assinado, controle de acesso por carteira, rate limit, cabeçalhos HTTP + CSP, segredos fora do Git | [Seção 12](#12-segurança-owasp-top-10) |
-| 1.7 Arquitetura e testes | Camadas Controller → Service → Repository, DTOs, tratamento global de erros, testes unitários | [Seção 13](#13-testes) |
-| 1.8 Deploy | Vercel + Render + TiDB, link no topo deste README | [Seção 7](#7-deploy-tidb--render--vercel) |
-| 1.9 Documentação | Este README, variáveis de ambiente e Swagger | [Seção 4](#4-variáveis-de-ambiente), [11](#11-documentação-da-api-swagger--openapi) |
+| Item                      | O que foi feito                                                                                                              | Onde                                                                                   |
+| :------------------------ | :--------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| 1.1 Integração completa | Front e back integrados, sem dados mockados; autenticação, carteiras, transações e compartilhamento persistidos no banco | `frontend/src/services/*`, `backend/.../controller`                                |
+| 1.2 Tempo real            | **SSE** global: avisa os outros membros de qualquer alteração em carteira compartilhada, em qualquer tela            | [Seção 8](#8-tempo-real-sse-e-notificações)                                         |
+| 1.3 Relatórios           | Resumo do período, gráficos por categoria e por mês, extrato, exportação **CSV** e **PDF** (impressão)     | `frontend/src/pages/Relatorios`                                                      |
+| 1.4 IA                    | Diagnóstico financeiro com nota de 0–100, pontos fortes/riscos e recomendações                                           | [Seção 10](#10-integração-com-ia-google-gemini)                                     |
+| 1.5 PWA                   | Instalável, funciona offline (casca do app), avisa nova versão                                                             | [Seção 9](#9-pwa)                                                                     |
+| 1.6 Segurança            | JWT assinado, controle de acesso por carteira, rate limit, cabeçalhos HTTP + CSP, segredos fora do Git                      | [Seção 12](#12-segurança-owasp-top-10)                                               |
+| 1.7 Arquitetura e testes  | Camadas Controller → Service → Repository, DTOs, tratamento global de erros, testes unitários                             | [Seção 13](#13-testes)                                                                |
+| 1.8 Deploy                | Vercel + Render + TiDB, link no topo deste README                                                                            | [Seção 7](#7-deploy-tidb--render--vercel)                                             |
+| 1.9 Documentação        | Este README, variáveis de ambiente e Swagger                                                                                | [Seção 4](#4-variáveis-de-ambiente), [11](#11-documentação-da-api-swagger--openapi) |
 
 ---
 
@@ -146,27 +147,27 @@ docker-compose.yml            ambiente local completo (MySQL + back + front)
 Localmente, coloque-as em `backend/src/main/resources/application-secrets.properties` (arquivo **ignorado pelo Git**;
 use `application-secrets.properties.example` como modelo). No Render, cadastre-as em *Environment*.
 
-| Variável | Obrigatória | Descrição |
-| :-- | :-: | :-- |
-| `DB_USERNAME` | sim | Usuário do banco. No TiDB Cloud precisa do **prefixo do cluster**: `PREFIXO.root` |
-| `DB_PASSWORD` | sim | Senha do banco |
-| `JWT_SECRET` | sim | Segredo para assinar os tokens, **mínimo 32 caracteres**. Sem ele o servidor **não inicia**. Gere com `openssl rand -base64 48` |
-| `DB_URL` | não | URL JDBC. Padrão: o cluster TiDB do projeto. Para MySQL local: `jdbc:mysql://localhost:3306/financeiro` |
-| `CORS_ALLOWED_ORIGINS` | não | Origens do front permitidas, separadas por vírgula. Padrão: localhost + o domínio da Vercel. **Ajuste se o domínio mudar** |
-| `JWT_EXPIRATION_SECONDS` | não | Validade do token. Padrão: `28800` (8 horas) |
-| `MAIL_USERNAME` | não* | Conta Gmail que envia o e-mail de recuperação de senha |
-| `SPRING_MAIL_PASSWORD` | não* | **Senha de app** do Gmail (não é a senha da conta). No arquivo local: `spring.mail.password` |
-| `GEMINI_API_KEY` | não** | Chave do Google AI Studio |
-| `GEMINI_MODEL` | não | Modelo do Gemini. Padrão: `gemini-flash-lite-latest` |
-| `PORT` | não | Porta HTTP. Padrão `8081` (o Render define sozinho) |
+| Variável                  | Obrigatória | Descrição                                                                                                                                     |
+| :------------------------- | :----------: | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DB_USERNAME`            |     sim     | Usuário do banco. No TiDB Cloud precisa do **prefixo do cluster**: `PREFIXO.root`                                                      |
+| `DB_PASSWORD`            |     sim     | Senha do banco                                                                                                                                  |
+| `JWT_SECRET`             |     sim     | Segredo para assinar os tokens, **mínimo 32 caracteres**. Sem ele o servidor **não inicia**. Gere com `openssl rand -base64 48` |
+| `DB_URL`                 |     não     | URL JDBC. Padrão: o cluster TiDB do projeto. Para MySQL local: `jdbc:mysql://localhost:3306/financeiro`                                      |
+| `CORS_ALLOWED_ORIGINS`   |     não     | Origens do front permitidas, separadas por vírgula. Padrão: localhost + o domínio da Vercel. **Ajuste se o domínio mudar**            |
+| `JWT_EXPIRATION_SECONDS` |     não     | Validade do token. Padrão: `28800` (8 horas)                                                                                                 |
+| `MAIL_USERNAME`          |    não*    | Conta Gmail que envia o e-mail de recuperação de senha                                                                                        |
+| `SPRING_MAIL_PASSWORD`   |    não*    | **Senha de app** do Gmail (não é a senha da conta). No arquivo local: `spring.mail.password`                                          |
+| `GEMINI_API_KEY`         |    não**    | Chave do Google AI Studio                                                                                                                       |
+| `GEMINI_MODEL`           |     não     | Modelo do Gemini. Padrão: `gemini-flash-lite-latest`                                                                                         |
+| `PORT`                   |     não     | Porta HTTP. Padrão `8081` (o Render define sozinho)                                                                                          |
 
 \* Sem e-mail configurado, tudo funciona, exceto o envio do código de "esqueci minha senha".
 \*\* Sem a chave, o sistema funciona e o card de IA avisa que a análise não está ativada.
 
 ### Frontend
 
-| Variável | Onde | Descrição |
-| :-- | :-- | :-- |
+| Variável             | Onde                                                             | Descrição                                                                                                                                                 |
+| :-------------------- | :--------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_API_BASE_URL` | `frontend/.env` (local) · *Environment Variables* da Vercel | URL base da API, **sem barra no final**. Padrão: `http://localhost:8081`. Em produção: `https://controle-financeiro-2026-backend.onrender.com` |
 
 > `VITE_API_BASE_URL` é lida **na hora do build**. Se mudar na Vercel, faça um novo deploy.
@@ -252,6 +253,7 @@ Front em `http://localhost:3000`, API em `http://localhost:8081`, MySQL em `loca
 Ordem sugerida: **banco → backend → frontend → ajustar CORS**.
 
 ### 7.1 Banco (TiDB Cloud)
+
 Veja a [seção 5](#5-banco-de-dados). Anote host, usuário (com prefixo) e senha.
 
 ### 7.2 Backend (Render)
@@ -290,11 +292,11 @@ o aviso aparece **em qualquer tela** (Painel, Carteiras, Categorias, Relatórios
 
 Exemplo: Jorge compartilhou a carteira "Casa" com Ana.
 
-| Quem age | O que Jorge vê | O que Ana vê (em qualquer tela) |
-| :-- | :-- | :-- |
-| Jorge lança na carteira **pessoal** dele | confirmação do próprio lançamento | nada (ela não participa dessa carteira) |
-| Jorge lança uma despesa na carteira **"Casa"** | confirmação do próprio lançamento | **Casa**: *Jorge adicionou uma despesa: "Mercado" · R$ 150,50* |
-| Ana edita ou exclui na **"Casa"** | **Casa**: *Ana editou um lançamento…* | confirmação do próprio lançamento |
+| Quem age                                              | O que Jorge vê                                 | O que Ana vê (em qualquer tela)                                        |
+| :---------------------------------------------------- | :---------------------------------------------- | :---------------------------------------------------------------------- |
+| Jorge lança na carteira **pessoal** dele       | confirmação do próprio lançamento           | nada (ela não participa dessa carteira)                                |
+| Jorge lança uma despesa na carteira **"Casa"** | confirmação do próprio lançamento           | **Casa**: *Jorge adicionou uma despesa: "Mercado" · R$ 150,50* |
+| Ana edita ou exclui na **"Casa"**               | **Casa**: *Ana editou um lançamento…* | confirmação do próprio lançamento                                   |
 
 Também geram aviso: criar/editar/excluir categoria, atualizar a carteira, adicionar/remover membro e mudar permissão
 (a pessoa afetada vê, por exemplo, *"Jorge compartilhou esta carteira com você (editor)"*).
@@ -317,14 +319,12 @@ Também geram aviso: criar/editar/excluir categoria, atualizar a carteira, adici
   *maskable* e atalhos (Painel, Relatórios, Carteiras). Ícone de iOS (`apple-touch-icon`) incluído.
   Instale pelo botão do navegador ou por **Conta → Instalar aplicativo**.
 - **Funciona offline (`public/sw.js`):**
-
-  | Recurso | Estratégia |
-  | :-- | :-- |
-  | Páginas (HTML) | rede primeiro; sem internet, abre a casca do app e, em último caso, `offline.html` |
-  | `/assets/*` (JS/CSS com hash) | cache primeiro (o nome muda a cada build) |
-  | Ícones, fontes e manifest | usa o cache e atualiza em segundo plano |
-  | API, login e SSE | **nunca** passam pelo cache |
-
+  | Recurso                         | Estratégia                                                                           |
+  | :------------------------------ | :------------------------------------------------------------------------------------ |
+  | Páginas (HTML)                 | rede primeiro; sem internet, abre a casca do app e, em último caso, `offline.html` |
+  | `/assets/*` (JS/CSS com hash) | cache primeiro (o nome muda a cada build)                                             |
+  | Ícones, fontes e manifest      | usa o cache e atualiza em segundo plano                                               |
+  | API, login e SSE                | **nunca** passam pelo cache                                                     |
 - **Sem dados financeiros em cache.** Só arquivos estáticos são guardados, então trocar de conta ou sair não deixa dados para trás.
 - **Atualização:** quando há versão nova, aparece o aviso *"Há uma nova versão do aplicativo"* com o botão **Atualizar**
   (a troca não acontece sozinha, para não interromper um lançamento).
@@ -368,16 +368,16 @@ valor de `accessToken`, clique em **Authorize** e cole o token (sem a palavra `B
 
 ## 12. Segurança (OWASP Top 10)
 
-| Risco | Medida adotada |
-| :-- | :-- |
-| **A01 Broken Access Control** | Todo endpoint de dados exige token. Cada operação confere se a pessoa é membro/dono/editor da carteira (`validarMembro`, `validarPapelDono`, `validarPermissaoEscrita`). As rotas `/user` só operam sobre a **própria conta** |
-| **A02 Cryptographic Failures** | Senhas com **BCrypt**; tokens **JWT HS256** assinados com `JWT_SECRET`; comunicação TLS com o banco (`VERIFY_IDENTITY`) e HTTPS na Vercel/Render |
-| **A03 Injection** | Spring Data JPA com consultas parametrizadas; validação de entrada com Bean Validation; React escapa o conteúdo exibido (XSS) |
-| **A04 Insecure Design** | Rate limit nas rotas de login, cadastro, "esqueci a senha" e redefinição (15 requisições/min por IP → `429`); código de recuperação gerado com `SecureRandom` |
+| Risco                                   | Medida adotada                                                                                                                                                                                                                                           |
+| :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A01 Broken Access Control**     | Todo endpoint de dados exige token. Cada operação confere se a pessoa é membro/dono/editor da carteira (`validarMembro`, `validarPapelDono`, `validarPermissaoEscrita`). As rotas `/user` só operam sobre a **própria conta**         |
+| **A02 Cryptographic Failures**    | Senhas com **BCrypt**; tokens **JWT HS256** assinados com `JWT_SECRET`; comunicação TLS com o banco (`VERIFY_IDENTITY`) e HTTPS na Vercel/Render                                                                                       |
+| **A03 Injection**                 | Spring Data JPA com consultas parametrizadas; validação de entrada com Bean Validation; React escapa o conteúdo exibido (XSS)                                                                                                                         |
+| **A04 Insecure Design**           | Rate limit nas rotas de login, cadastro, "esqueci a senha" e redefinição (15 requisições/min por IP → `429`); código de recuperação gerado com `SecureRandom`                                                                                |
 | **A05 Security Misconfiguration** | Cabeçalhos no backend (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`) e no frontend (os mesmos + **Content-Security-Policy**); CORS restrito às origens configuradas |
-| **A07 Authentication Failures** | Login responde sempre *"Credenciais inválidas."* (não revela se o e-mail existe); token com validade (8 h) e assinatura verificada em toda requisição; `401` encerra a sessão no front |
-| **A09 Logging** | O token **não trafega mais na URL** do SSE (só no cabeçalho), evitando vazamento em logs |
-| **Segredos** | Nenhuma credencial no repositório: banco, JWT, e-mail e chave da IA vêm de variáveis de ambiente ou do arquivo de segredos ignorado pelo Git |
+| **A07 Authentication Failures**   | Login responde sempre *"Credenciais inválidas."* (não revela se o e-mail existe); token com validade (8 h) e assinatura verificada em toda requisição; `401` encerra a sessão no front                                                          |
+| **A09 Logging**                   | O token **não trafega mais na URL** do SSE (só no cabeçalho), evitando vazamento em logs                                                                                                                                                        |
+| **Segredos**                      | Nenhuma credencial no repositório: banco, JWT, e-mail e chave da IA vêm de variáveis de ambiente ou do arquivo de segredos ignorado pelo Git                                                                                                          |
 
 **Correções feitas na revisão de segurança**
 
@@ -405,13 +405,14 @@ cd backend
 ./mvnw test          # Windows: mvnw.cmd test
 ```
 
-| Classe | O que cobre |
-| :-- | :-- |
-| `AuthServiceTest` | cadastro, BCrypt, e-mail duplicado, login, mensagem única de erro, recusa do hash como senha |
-| `TokenServiceTest` | geração e validação de JWT; recusa token forjado, adulterado, expirado ou de outro segredo |
-| `TransacaoServiceTest` | criação de transações, permissão de escrita, cálculo de saldo e taxa de poupança |
-| `AiServiceTest` | status da IA, chave pendente e geração sem dados |
-| `BackendApplicationTests` | o contexto Spring sobe (H2 em memória, `src/test/resources`) |
+| Classe                      | O que cobre                                                                                                                                           |
+| :-------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AuthServiceTest`         | cadastro (carteira inicial **vazia**, sem saldo inicial), BCrypt, e-mail duplicado, login, mensagem única de erro, recusa do hash como senha   |
+| `TokenServiceTest`        | geração e validação de JWT; recusa token forjado, adulterado, expirado ou de outro segredo                                                        |
+| `TransacaoServiceTest`    | criação de transações, permissão de escrita, relatório, taxa de poupança e **saldo total da carteira independente do período filtrado** |
+| `CarteiraMembrosTest`     | dono altera a permissão de um membro sem informar e-mail; o dono nunca perde o posto; convite por e-mail só para quem ainda não é membro          |
+| `AiServiceTest`           | status da IA, chave pendente e geração sem dados                                                                                                    |
+| `BackendApplicationTests` | o contexto Spring sobe (H2 em memória, `src/test/resources`)                                                                                       |
 
 No frontend, `npm run build` valida a compilação do projeto.
 
@@ -443,15 +444,15 @@ No frontend, `npm run build` valida a compilação do projeto.
 
 ## 15. Solução de problemas
 
-| Sintoma | Causa provável e solução |
-| :-- | :-- |
-| `Access denied for user ... (using password: NO)` | A senha chegou vazia: o `application-secrets.properties` não está em `src/main/resources` desta cópia do projeto, ou `DB_PASSWORD` está em branco. Rode `mvnw clean spring-boot:run` depois de corrigir |
-| `Missing user name prefix` | No TiDB Cloud o usuário deve ser `PREFIXO.root`, não só `root` |
-| `Access denied ... (using password: YES)` | Senha errada ou redefinida no TiDB. Gere uma nova em *Connect → Reset password* e atualize o arquivo local **e** o Render |
-| Servidor não inicia: *"Defina jwt.secret (JWT_SECRET)…"* | Falta `JWT_SECRET` (mínimo 32 caracteres) no arquivo de segredos ou no Render |
-| Login "não responde" no link publicado | O Render dormiu; aguarde cerca de 1 minuto e tente de novo |
-| Erro de CORS no navegador | A URL do front não está em `CORS_ALLOWED_ORIGINS` (sem barra final) |
-| Logado de repente volta ao login | O token expirou (8 h) ou o servidor foi reiniciado com outro `JWT_SECRET` |
-| Não recebo notificações | Confira se a bolinha **"Ao vivo"** está verde no Painel; no Render gratuito a conexão pode cair e reconecta sozinha |
-| Interface antiga depois do deploy | O service worker serviu a versão em cache: use o botão **Atualizar** do aviso, ou *DevTools → Application → Clear storage* |
-| `npm run dev` mostra tela velha | Rode uma vez com o DevTools aberto e recarregue: o app remove service workers antigos em desenvolvimento |
+| Sintoma                                                      | Causa provável e solução                                                                                                                                                                                         |
+| :----------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Access denied for user ... (using password: NO)`          | A senha chegou vazia: o `application-secrets.properties` não está em `src/main/resources` desta cópia do projeto, ou `DB_PASSWORD` está em branco. Rode `mvnw clean spring-boot:run` depois de corrigir |
+| `Missing user name prefix`                                 | No TiDB Cloud o usuário deve ser `PREFIXO.root`, não só `root`                                                                                                                                               |
+| `Access denied ... (using password: YES)`                  | Senha errada ou redefinida no TiDB. Gere uma nova em *Connect → Reset password* e atualize o arquivo local **e** o Render                                                                                  |
+| Servidor não inicia: *"Defina jwt.secret (JWT_SECRET)…"* | Falta `JWT_SECRET` (mínimo 32 caracteres) no arquivo de segredos ou no Render                                                                                                                                    |
+| Login "não responde" no link publicado                      | O Render dormiu; aguarde cerca de 1 minuto e tente de novo                                                                                                                                                          |
+| Erro de CORS no navegador                                    | A URL do front não está em `CORS_ALLOWED_ORIGINS` (sem barra final)                                                                                                                                             |
+| Logado de repente volta ao login                             | O token expirou (8 h) ou o servidor foi reiniciado com outro `JWT_SECRET`                                                                                                                                         |
+| Não recebo notificações                                   | Confira se a bolinha **"Ao vivo"** está verde no Painel; no Render gratuito a conexão pode cair e reconecta sozinha                                                                                         |
+| Interface antiga depois do deploy                            | O service worker serviu a versão em cache: use o botão **Atualizar** do aviso, ou *DevTools → Application → Clear storage*                                                                              |
+| `npm run dev` mostra tela velha                            | Rode uma vez com o DevTools aberto e recarregue: o app remove service workers antigos em desenvolvimento                                                                                                            |

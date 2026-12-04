@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Download, Printer, Search, SlidersHorizontal, FileSpreadsheet } from "lucide-react";
+import { Download, Printer, RotateCcw, Search, SlidersHorizontal, FileSpreadsheet } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import CarteiraService from "@/services/CarteiraService";
 import TransacaoService from "@/services/TransacaoService";
@@ -30,6 +30,88 @@ const PERIODOS = [
     { value: "ULTIMOS_3_MESES", label: "3 meses" },
     { value: "ANO_ATUAL", label: "Este ano" },
 ];
+
+const TIPOS_CATEGORIA = [
+    { value: "TODOS", label: "Todos" },
+    { value: "DESPESA", label: "Despesas" },
+    { value: "RECEITA", label: "Receitas" },
+];
+
+const normalizarCor = (cor) => (typeof cor === "string" ? cor.trim().toUpperCase() : "");
+
+/**
+ * Resolve cores dinâmicas apenas para exibição no gráfico de rosca e legenda:
+ * - Evita repetição de cores quando cabem na paleta padrão do projeto;
+ * - Impede cores iguais em fatias adjacentes (inclusive entre a última e a primeira fatia do círculo);
+ * - Preserva as cores originais das categorias sempre que não houver conflito.
+ */
+const resolverCoresCategorias = (lista) => {
+    const total = lista.length;
+    if (total === 0) return [];
+
+    const paleta = PALETA_CATEGORIAS.map(normalizarCor);
+    const originais = lista.map((c, i) => normalizarCor(c.cor) || paleta[i % paleta.length]);
+    const coresResolvidas = new Array(total);
+    const usadas = new Set();
+    const ultimoUso = new Map();
+
+    for (let i = 0; i < total; i++) {
+        const original = originais[i];
+        const corAnterior = i > 0 ? coresResolvidas[i - 1] : null;
+        const corPrimeira = i === total - 1 && total > 1 ? coresResolvidas[0] : null;
+        const proibidas = new Set([corAnterior, corPrimeira].filter(Boolean));
+
+        const reservadasAdiante = new Set();
+        for (let j = i + 1; j < total; j++) {
+            if (!usadas.has(originais[j])) reservadasAdiante.add(originais[j]);
+        }
+
+        let escolhida = null;
+
+        // 1. Mantém a cor original se ainda não foi usada no gráfico e não colide com vizinhas
+        if (!usadas.has(original) && !proibidas.has(original)) {
+            escolhida = original;
+        }
+
+        // 2. Busca uma cor da paleta ainda não usada (e de preferência não reservada para próximas categorias)
+        if (!escolhida) {
+            for (let k = 0; k < paleta.length; k++) {
+                const candidata = paleta[(i + k) % paleta.length];
+                if (!usadas.has(candidata) && !proibidas.has(candidata) && !reservadasAdiante.has(candidata)) {
+                    escolhida = candidata;
+                    break;
+                }
+            }
+        }
+
+        if (!escolhida) {
+            for (let k = 0; k < paleta.length; k++) {
+                const candidata = paleta[(i + k) % paleta.length];
+                if (!usadas.has(candidata) && !proibidas.has(candidata)) {
+                    escolhida = candidata;
+                    break;
+                }
+            }
+        }
+
+        // 3. Quando há mais categorias que cores na paleta, permite repetir espaçando ao máximo e sem vizinhas iguais
+        if (!escolhida) {
+            if (!proibidas.has(original)) {
+                escolhida = original;
+            } else {
+                const candidatasValidas = paleta.filter((cor) => !proibidas.has(cor));
+                candidatasValidas.sort((a, b) => (ultimoUso.get(a) ?? -1) - (ultimoUso.get(b) ?? -1));
+                escolhida = candidatasValidas[0] || paleta[i % paleta.length];
+            }
+        }
+
+        coresResolvidas[i] = escolhida;
+        usadas.add(escolhida);
+        ultimoUso.set(escolhida, i);
+    }
+
+    return coresResolvidas;
+};
 
 const intervaloDoPreset = (preset) => {
     const hoje = new Date();
@@ -62,6 +144,7 @@ const Relatorios = () => {
     const [filtroMembro, setFiltroMembro] = useState("");
     const [busca, setBusca] = useState("");
     const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+    const [tipoCategoriaGrafico, setTipoCategoriaGrafico] = useState("TODOS");
 
     const [relatorio, setRelatorio] = useState(null);
     const [carregando, setCarregando] = useState(true);
@@ -135,16 +218,36 @@ const Relatorios = () => {
         );
     }, [relatorio?.transacoes, busca]);
 
-    const dadosCategorias = useMemo(
-        () =>
-            (relatorio?.porCategoria || []).map((c, i) => ({
-                name: c.nome,
-                value: Number(c.total || 0),
-                color: c.cor || PALETA_CATEGORIAS[i % PALETA_CATEGORIAS.length],
-                percentual: Number(c.percentual || 0),
-            })),
-        [relatorio?.porCategoria]
-    );
+    const dadosCategorias = useMemo(() => {
+        const lista = (relatorio?.porCategoria || []).filter((c) =>
+            tipoCategoriaGrafico === "TODOS" ? true : c.tipo === tipoCategoriaGrafico
+        );
+        const totalGrupo = lista.reduce((acc, c) => acc + Number(c.total || 0), 0);
+        const cores = resolverCoresCategorias(lista);
+
+        return lista.map((c, i) => {
+            const valor = Number(c.total || 0);
+            const percentualCalculado =
+                tipoCategoriaGrafico === "TODOS"
+                    ? totalGrupo > 0
+                        ? Number(((valor * 100) / totalGrupo).toFixed(2))
+                        : 0
+                    : Number(c.percentual ?? (totalGrupo > 0 ? ((valor * 100) / totalGrupo).toFixed(2) : 0));
+
+            const nomeExibido =
+                c.categoriaId == null && tipoCategoriaGrafico === "TODOS"
+                    ? `${c.nome} (${c.tipo === "RECEITA" ? "Receitas" : "Despesas"})`
+                    : c.nome;
+
+            return {
+                key: `${c.tipo || "OUTRO"}-${c.categoriaId ?? "sem"}-${i}`,
+                name: nomeExibido,
+                value: valor,
+                color: cores[i],
+                percentual: percentualCalculado,
+            };
+        });
+    }, [relatorio?.porCategoria, tipoCategoriaGrafico]);
 
     const dadosMensais = useMemo(
         () =>
@@ -196,6 +299,14 @@ const Relatorios = () => {
 
     const filtrosAtivos = [filtroTipo, filtroCategoria, filtroMembro].filter(Boolean).length;
     const saldoNegativo = Number(relatorio?.saldoLiquido || 0) < 0;
+
+    const limparFiltros = () => {
+        aplicarPreset("MES_ATUAL");
+        setFiltroTipo("");
+        setFiltroCategoria("");
+        setFiltroMembro("");
+        setBusca("");
+    };
 
     if (!carregando && carteiras.length === 0 && !erro) {
         return (
@@ -283,45 +394,53 @@ const Relatorios = () => {
                 </div>
 
                 {filtrosAbertos && (
-                    <div className="filters">
-                        <TextField
-                            label="De"
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => {
-                                setStartDate(e.target.value);
-                                setPreset("CUSTOM");
-                            }}
-                        />
-                        <TextField
-                            label="Até"
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => {
-                                setEndDate(e.target.value);
-                                setPreset("CUSTOM");
-                            }}
-                        />
-                        <SelectField label="Tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
-                            <option value="">Todos</option>
-                            <option value="RECEITA">Receitas</option>
-                            <option value="DESPESA">Despesas</option>
-                        </SelectField>
-                        <SelectField label="Categoria" value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)}>
-                            <option value="">Todas</option>
-                            {categorias.map((c) => (
-                                <option key={c.id} value={c.id}>{c.nome}</option>
-                            ))}
-                        </SelectField>
-                        <SelectField label="Responsável" value={filtroMembro} onChange={(e) => setFiltroMembro(e.target.value)}>
-                            <option value="">Todos</option>
-                            {membros.map((m) => (
-                                <option key={m.usuario?.id || m.id} value={m.usuario?.id || m.id}>
-                                    {m.usuario?.name || m.usuario?.email || "Membro"}
-                                </option>
-                            ))}
-                        </SelectField>
-                    </div>
+                    <>
+                        <div className="filters">
+                            <TextField
+                                label="De"
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => {
+                                    setStartDate(e.target.value);
+                                    setPreset("CUSTOM");
+                                }}
+                            />
+                            <TextField
+                                label="Até"
+                                type="date"
+                                value={endDate}
+                                onChange={(e) => {
+                                    setEndDate(e.target.value);
+                                    setPreset("CUSTOM");
+                                }}
+                            />
+                            <SelectField label="Tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+                                <option value="">Todos</option>
+                                <option value="RECEITA">Receitas</option>
+                                <option value="DESPESA">Despesas</option>
+                            </SelectField>
+                            <SelectField label="Categoria" value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)}>
+                                <option value="">Todas</option>
+                                {categorias.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.nome}</option>
+                                ))}
+                            </SelectField>
+                            <SelectField label="Responsável" value={filtroMembro} onChange={(e) => setFiltroMembro(e.target.value)}>
+                                <option value="">Todos</option>
+                                {membros.map((m) => (
+                                    <option key={m.usuario?.id || m.id} value={m.usuario?.id || m.id}>
+                                        {m.usuario?.name || m.usuario?.email || "Membro"}
+                                    </option>
+                                ))}
+                            </SelectField>
+                        </div>
+                        <div className="filters__actions">
+                            <Button size="sm" onClick={limparFiltros}>
+                                <RotateCcw className="icon icon--sm" aria-hidden="true" />
+                                Limpar filtros
+                            </Button>
+                        </div>
+                    </>
                 )}
             </Card>
 
@@ -355,17 +474,41 @@ const Relatorios = () => {
 
                     <div className="stack stack--lg no-print">
                         <Card>
-                            <CardHeader title="Gastos por categoria" />
+                            <CardHeader
+                                title={
+                                    tipoCategoriaGrafico === "DESPESA"
+                                        ? "Despesas por categoria"
+                                        : tipoCategoriaGrafico === "RECEITA"
+                                            ? "Receitas por categoria"
+                                            : "Movimentação por categoria"
+                                }
+                                actions={
+                                    <Segmented
+                                        label="Filtrar categorias por tipo"
+                                        options={TIPOS_CATEGORIA}
+                                        value={tipoCategoriaGrafico}
+                                        onChange={setTipoCategoriaGrafico}
+                                    />
+                                }
+                            />
                             {dadosCategorias.length === 0 ? (
-                                <EmptyState title="Sem lançamentos categorizados neste período" />
+                                <EmptyState
+                                    title={
+                                        tipoCategoriaGrafico === "DESPESA"
+                                            ? "Sem despesas neste período"
+                                            : tipoCategoriaGrafico === "RECEITA"
+                                                ? "Sem receitas neste período"
+                                                : "Sem lançamentos neste período"
+                                    }
+                                />
                             ) : (
                                 <div className="donut">
-                                    <div className="chart" role="img" aria-label="Distribuição de gastos por categoria">
+                                    <div className="chart" role="img" aria-label="Distribuição por categoria">
                                         <ResponsiveContainer width="100%" height="100%">
                                             <PieChart>
                                                 <Pie data={dadosCategorias} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3} stroke="none">
                                                     {dadosCategorias.map((d, i) => (
-                                                        <Cell key={i} fill={d.color} />
+                                                        <Cell key={d.key || i} fill={d.color} />
                                                     ))}
                                                 </Pie>
                                                 <Tooltip content={<ChartTooltip />} />
@@ -374,7 +517,7 @@ const Relatorios = () => {
                                     </div>
                                     <ul className="legend">
                                         {dadosCategorias.map((c) => (
-                                            <li key={c.name} className="legend__row">
+                                            <li key={c.key} className="legend__row">
                                                 <span className="cluster" style={{ flexWrap: "nowrap", minWidth: 0 }}>
                                                     <span className="legend__dot" style={{ background: c.color }} />
                                                     <span className="truncate">{c.name}</span>

@@ -38,12 +38,6 @@ public class AuthService {
     private CarteiraService carteiraService;
 
     @Autowired
-    private com.ifpr.backend.repository.CategoriaRepository categoriaRepository;
-
-    @Autowired
-    private com.ifpr.backend.repository.TransacaoRepository transacaoRepository;
-
-    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -72,22 +66,8 @@ public class AuthService {
         carteiraPadrao.setDescricao("Carteira criada automaticamente no cadastro.");
         Carteira carteiraSalva = carteiraService.criarCarteira(carteiraPadrao, usuarioSalvo);
 
-        // Adicionar o saldo inicial de R$ 2.500,00 de acordo com as regras do sistema
-        var categorias = categoriaRepository.findByUsuarioIdAndTipo(usuarioSalvo.getId(), com.ifpr.backend.model.TipoTransacao.RECEITA);
-        com.ifpr.backend.model.Categoria catSalario = categorias.stream()
-                .filter(c -> "Salário".equalsIgnoreCase(c.getNome()))
-                .findFirst()
-                .orElse(categorias.isEmpty() ? null : categorias.get(0));
-
-        com.ifpr.backend.model.Transacao transacaoInicial = new com.ifpr.backend.model.Transacao();
-        transacaoInicial.setCarteira(carteiraSalva);
-        transacaoInicial.setCriadoPor(usuarioSalvo);
-        transacaoInicial.setCategoria(catSalario);
-        transacaoInicial.setTipo(com.ifpr.backend.model.TipoTransacao.RECEITA);
-        transacaoInicial.setValor(new java.math.BigDecimal("2500.00"));
-        transacaoInicial.setDescricao("Saldo Inicial da Carteira");
-        transacaoInicial.setData(java.time.LocalDate.now());
-        transacaoRepository.save(transacaoInicial);
+        // A carteira nasce VAZIA (saldo R$ 0,00). O lançamento inicial de R$ 2.500,00 existe apenas
+        // para o usuário de demonstração e é criado no DataInitializer, nunca no cadastro de contas reais.
 
         // Enviar e-mail de confirmação de cadastro usando o template Thymeleaf
         try {

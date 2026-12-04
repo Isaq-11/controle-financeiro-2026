@@ -76,9 +76,7 @@ public class TransacaoService {
         transacao.setCriadoPor(usuario);
 
         if (categoriaId != null) {
-            Categoria categoria = categoriaRepository.findById(categoriaId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada."));
-            transacao.setCategoria(categoria);
+            transacao.setCategoria(buscarCategoriaDaCarteira(categoriaId, carteiraId));
         }
 
         Transacao salva = transacaoRepository.save(transacao);
@@ -112,9 +110,7 @@ public class TransacaoService {
         dbTransacao.setAtualizadoPor(usuario);
 
         if (categoriaId != null) {
-            Categoria categoria = categoriaRepository.findById(categoriaId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada."));
-            dbTransacao.setCategoria(categoria);
+            dbTransacao.setCategoria(buscarCategoriaDaCarteira(categoriaId, carteiraId));
         } else {
             dbTransacao.setCategoria(null);
         }
@@ -208,17 +204,43 @@ public class TransacaoService {
             }
         }
 
-        BigDecimal balance = totalIncome.subtract(totalExpense).setScale(2, RoundingMode.HALF_UP);
+        // Saldo do período: só o que aconteceu dentro do intervalo filtrado
+        BigDecimal saldoDoPeriodo = totalIncome.subtract(totalExpense).setScale(2, RoundingMode.HALF_UP);
+
+        // Saldo total da carteira: NÃO depende do filtro. Com filtro de datas é preciso somar tudo à parte;
+        // sem filtro, o período já é a carteira inteira.
+        BigDecimal saldoTotal = saldoDoPeriodo;
+        if (startDate != null || endDate != null) {
+            BigDecimal receitasTotais = valorOuZero(transacaoRepository.somarValorPorTipo(carteiraId, TipoTransacao.RECEITA));
+            BigDecimal despesasTotais = valorOuZero(transacaoRepository.somarValorPorTipo(carteiraId, TipoTransacao.DESPESA));
+            saldoTotal = receitasTotais.subtract(despesasTotais).setScale(2, RoundingMode.HALF_UP);
+        }
 
         ResumoFinanceiroDTO resumo = new ResumoFinanceiroDTO();
         resumo.setTotalIncome(totalIncome.setScale(2, RoundingMode.HALF_UP));
         resumo.setTotalExpense(totalExpense.setScale(2, RoundingMode.HALF_UP));
-        resumo.setBalance(balance);
+        resumo.setBalance(saldoTotal);
+        resumo.setPeriodBalance(saldoDoPeriodo);
         resumo.setTransactionCount(transacoes.size());
         resumo.setByCategory(new ArrayList<>(catMap.values()));
         resumo.setByMonth(new ArrayList<>(mesMap.values()));
 
         return resumo;
+    }
+
+    // A categoria precisa pertencer à carteira do lançamento (ou ser uma categoria antiga, sem carteira).
+    // Antes era possível anexar a categoria de OUTRA carteira informando o id dela.
+    private Categoria buscarCategoriaDaCarteira(Long categoriaId, Long carteiraId) {
+        Categoria categoria = categoriaRepository.findById(categoriaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada."));
+        if (categoria.getCarteira() != null && !carteiraId.equals(categoria.getCarteira().getId())) {
+            throw new ResourceNotFoundException("Categoria não encontrada nesta carteira.");
+        }
+        return categoria;
+    }
+
+    private static BigDecimal valorOuZero(BigDecimal valor) {
+        return valor != null ? valor : BigDecimal.ZERO;
     }
 
     // Gera relatório financeiro completo com extrato, indicadores e consolidações por categoria, mês e membro
@@ -258,8 +280,9 @@ public class TransacaoService {
                 totalDespesas = totalDespesas.add(valor);
             }
 
-            // Agrupamento por Categoria
-            String catKey = t.getCategoria() != null ? t.getCategoria().getId().toString() : "SEM_CATEGORIA";
+            // Agrupamento por Categoria (separa tipo para não misturar receitas e despesas sem categoria)
+            String tipoKey = t.getTipo() != null ? t.getTipo().name() : "OUTRO";
+            String catKey = (t.getCategoria() != null ? t.getCategoria().getId().toString() : "SEM_CATEGORIA") + "_" + tipoKey;
             String catNome = t.getCategoria() != null ? t.getCategoria().getNome() : "Geral / Outros";
             String catCor = t.getCategoria() != null && t.getCategoria().getCor() != null ? t.getCategoria().getCor() : (t.getTipo() == TipoTransacao.RECEITA ? "#10B981" : "#EF4444");
             String catIcone = t.getCategoria() != null && t.getCategoria().getIcone() != null ? t.getCategoria().getIcone() : "tag";

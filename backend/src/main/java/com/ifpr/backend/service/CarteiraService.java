@@ -122,12 +122,16 @@ public class CarteiraService {
     public CarteiraMembro adicionarMembro(Long carteiraId, String email, PapelCarteira papel, Usuario usuarioAutenticado) {
         validarPapelDono(carteiraId, usuarioAutenticado.getId());
 
+        if (papel == PapelCarteira.DONO) {
+            throw new BusinessException("Uma carteira tem um único dono. Convide como Editor ou Visualizador.");
+        }
+
         Usuario usuarioAdicionar = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário com e-mail '" + email + "' não foi encontrado."));
 
         boolean jaEhMembro = carteiraMembroRepository.existsByCarteiraIdAndUsuarioId(carteiraId, usuarioAdicionar.getId());
         if (jaEhMembro) {
-            throw new BusinessException("O usuário informado já é membro desta carteira.");
+            throw new BusinessException("Este usuário já é membro da carteira. Para mudar a permissão dele, use a lista de membros.");
         }
 
         Carteira carteira = carteiraRepository.findById(carteiraId)
@@ -160,8 +164,19 @@ public class CarteiraService {
     public CarteiraMembro alterarPapelMembro(Long carteiraId, Long targetUserId, PapelCarteira novoPapel, Usuario usuarioAutenticado) {
         validarPapelDono(carteiraId, usuarioAutenticado.getId());
 
+        if (novoPapel == null || novoPapel == PapelCarteira.DONO) {
+            throw new BusinessException("Escolha Editor ou Visualizador. A posse da carteira não pode ser transferida por aqui.");
+        }
+
         CarteiraMembro membro = carteiraMembroRepository.findByCarteiraIdAndUsuarioId(carteiraId, targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membro não encontrado nesta carteira."));
+
+        if (membro.getPapel() == PapelCarteira.DONO) {
+            throw new BusinessException("A permissão do dono da carteira não pode ser alterada.");
+        }
+        if (membro.getPapel() == novoPapel) {
+            return membro; // nada mudou: não grava nem notifica ninguém à toa
+        }
 
         membro.setPapel(novoPapel);
         CarteiraMembro salvo = carteiraMembroRepository.save(membro);
@@ -186,6 +201,10 @@ public class CarteiraService {
 
         CarteiraMembro membro = carteiraMembroRepository.findByCarteiraIdAndUsuarioId(carteiraId, targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membro não encontrado nesta carteira."));
+
+        if (membro.getPapel() == PapelCarteira.DONO) {
+            throw new BusinessException("O dono não pode ser removido da própria carteira.");
+        }
 
         carteiraMembroRepository.delete(membro);
 

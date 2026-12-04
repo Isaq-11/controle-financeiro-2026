@@ -76,7 +76,7 @@ export default function MembersPanel({ api, ehDono }) {
                                             <InlineSelect
                                                 aria-label={`Permissão de ${nome}`}
                                                 value={m.papel}
-                                                onChange={(e) => alterarPapel(m.usuario.id, e.target.value)}
+                                                onChange={(e) => alterarPapel(m.usuario.id, e.target.value, nome, m.papel)}
                                             >
                                                 <option value="EDITOR">Editor</option>
                                                 <option value="VISUALIZADOR">Visualizador</option>

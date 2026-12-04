@@ -51,6 +51,9 @@ public class TransacaoController {
         return sessaoService.usuarioDoHeader(authHeader);
     }
 
+    private static final java.util.Set<String> CAMPOS_ORDENAVEIS =
+            java.util.Set.of("data", "valor", "descricao", "tipo", "id", "criadoEm");
+
     // Listagem paginada de transações com filtros
     @GetMapping("/transactions")
     public ResponseEntity<Page<Transacao>> listarTransacoes(
@@ -67,7 +70,8 @@ public class TransacaoController {
         Usuario usuario = extrairUsuarioDoHeader(authHeader);
 
         String[] sortParams = sort.split(",");
-        String sortField = sortParams[0];
+        // Só campos conhecidos: um nome inválido em ?sort= causava erro 500 no servidor
+        String sortField = CAMPOS_ORDENAVEIS.contains(sortParams[0]) ? sortParams[0] : "data";
         Sort.Direction direction = (sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc")) ? Sort.Direction.ASC : Sort.Direction.DESC;
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortField));

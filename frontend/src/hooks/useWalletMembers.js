@@ -5,6 +5,12 @@ import { mensagemDeErro } from "@/lib/format";
 
 const carteiraService = new CarteiraService();
 
+const ROTULOS = { DONO: "Dono", EDITOR: "Editor", VISUALIZADOR: "Visualizador" };
+const EXPLICACOES = {
+    EDITOR: "Poderá criar, editar e excluir lançamentos desta carteira.",
+    VISUALIZADOR: "Poderá apenas consultar: não poderá criar, editar nem excluir lançamentos.",
+};
+
 // Toda a lógica de membros de uma carteira. Antes estava copiada (~120 linhas)
 // no Painel e em Carteiras, com mensagens ligeiramente diferentes.
 export function useWalletMembers(carteiraId, habilitado = true) {
@@ -70,12 +76,22 @@ export function useWalletMembers(carteiraId, habilitado = true) {
         return ok;
     };
 
-    const alterarPapel = (usuarioId, papel) =>
-        executar(
+    // Mudar a permissão de quem JÁ é membro não pede e-mail: o dono só confirma a mudança num pequeno diálogo.
+    // (O e-mail é usado apenas para convidar uma pessoa nova.)
+    const alterarPapel = async (usuarioId, papel, nome, papelAtual) => {
+        if (papel === papelAtual) return false;
+        const ok = await confirmar({
+            titulo: "Alterar permissão",
+            mensagem: `${nome || "Este membro"} passará de ${ROTULOS[papelAtual] || "—"} para ${ROTULOS[papel]}. ${EXPLICACOES[papel]}`,
+            confirmar: "Confirmar alteração",
+        });
+        if (!ok) return false; // cancelou: a lista continua como estava
+        return executar(
             () => carteiraService.alterarPapelMembro(carteiraId, usuarioId, { role: papel }),
             "Permissão atualizada.",
             "Não foi possível alterar a permissão."
         );
+    };
 
     const remover = async (usuarioId, nome) => {
         const ok = await confirmar({
